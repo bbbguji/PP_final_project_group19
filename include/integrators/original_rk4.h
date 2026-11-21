@@ -1,6 +1,6 @@
 // original_rk4.h — the original program's integrator (FROZEN) and the reference integrator.
 //
-// Integrator interface (see docs/INTEGRATORS.md):
+// Integrator interface (see docs/roles/algo.md):
 //
 //   template <typename Real> struct MyIntegrator {
 //       KERR_HD void init(const State<Real>& s, const Ctx<Real>& c);   // once per ray

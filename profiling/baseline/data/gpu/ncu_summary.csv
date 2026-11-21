@@ -1,0 +1,5 @@
+precision,rows,kernel_time_s,simt_ratio_of_32,simt_efficiency_pct,fp64_pipe_pct,fma_pipe_pct,xu_pipe_pct,registers_per_thread,theoretical_occupancy_pct,achieved_occupancy_pct,source
+fp64,0-31,1.32,30.56,95.5,86.38,0.22,,124,33.33,28.89,raw/ncu_fp64_rows000-031.txt
+fp64,320-351,0.890,30.25,94.5,88.77,0.23,0.91,124,33.33,28.36,raw/ncu_fp64_rows320-351.txt
+fp32,0-31,4.34,9.47,29.6,0.01,7.82,,72,58.33,5.86,raw/ncu_fp32_rows000-031.txt
+fp32,320-351,0.0465,30.25,94.5,0.27,30.49,51.77,72,58.33,35.65,raw/ncu_fp32_rows320-351.txt
