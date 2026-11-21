@@ -1,0 +1,13 @@
+prog,label,algo,W,H,precision,block,launches,time,steps,evals,cmd_id,rep,cmd
+cuda_naive,,original,1200,675,fp64,32x1,22,17.672445,966511161,3866044644,0,0,cuda_naive --precision fp64 --block 32x1 --rows-per-launch 32
+cuda_naive,,original,1200,675,fp64,32x1,22,17.622521,966511161,3866044644,0,1,cuda_naive --precision fp64 --block 32x1 --rows-per-launch 32
+cuda_naive,,original,1200,675,fp64,32x1,22,17.724762,966511161,3866044644,0,2,cuda_naive --precision fp64 --block 32x1 --rows-per-launch 32
+cuda_naive,,original,1200,675,fp64,8x8,22,17.480846,966511161,3866044644,1,0,cuda_naive --precision fp64 --block 8x8 --rows-per-launch 32
+cuda_naive,,original,1200,675,fp64,8x8,22,17.277385,966511161,3866044644,1,1,cuda_naive --precision fp64 --block 8x8 --rows-per-launch 32
+cuda_naive,,original,1200,675,fp64,8x8,22,17.520172,966511161,3866044644,1,2,cuda_naive --precision fp64 --block 8x8 --rows-per-launch 32
+cuda_naive,,original,1200,675,fp32,32x1,22,19.317572,1037927985,4151711940,2,0,cuda_naive --precision fp32 --block 32x1 --rows-per-launch 32
+cuda_naive,,original,1200,675,fp32,32x1,22,19.023441,1037927985,4151711940,2,1,cuda_naive --precision fp32 --block 32x1 --rows-per-launch 32
+cuda_naive,,original,1200,675,fp32,32x1,22,19.362387,1037927985,4151711940,2,2,cuda_naive --precision fp32 --block 32x1 --rows-per-launch 32
+cuda_naive,,original,1200,675,fp32,8x8,22,19.027750,1037927985,4151711940,3,0,cuda_naive --precision fp32 --block 8x8 --rows-per-launch 32
+cuda_naive,,original,1200,675,fp32,8x8,22,19.026199,1037927985,4151711940,3,1,cuda_naive --precision fp32 --block 8x8 --rows-per-launch 32
+cuda_naive,,original,1200,675,fp32,8x8,22,19.026338,1037927985,4151711940,3,2,cuda_naive --precision fp32 --block 8x8 --rows-per-launch 32

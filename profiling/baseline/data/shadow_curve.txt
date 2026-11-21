@@ -1,0 +1,4 @@
+results/_baseline/b1.bin: 1200x675, analytic boundary points 8000, image edge points 2122
+  distance to image edge [px]: mean 0.306, p95 0.512, max 0.650
+  distance to image edge [M] : mean 0.0056, max 0.0119
+  wrote profiling/baseline/fig/shadow_vs_analytic.png

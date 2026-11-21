@@ -1,0 +1,5 @@
+results/_baseline/b1.bin: 1200x675, steps mean 1193.2, max 46614
+  block 32x1 : SIMT efficiency  87.1 %   (warps 25650, slowest warp 46614 steps)
+  block 16x2 : SIMT efficiency  93.1 %   (warps 25350, slowest warp 46614 steps)
+  block  8x4 : SIMT efficiency  95.3 %   (warps 25350, slowest warp 46614 steps)
+  block  4x8 : SIMT efficiency  96.0 %   (warps 25500, slowest warp 46614 steps)

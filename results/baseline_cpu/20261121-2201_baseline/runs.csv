@@ -1,0 +1,25 @@
+prog,label,algo,W,H,threads,time,steps,evals,steps_far,steps_mid,cmd_id,rep,cmd,sched,chunk,unit,tile,max_busy,imbalance,overhead
+seq,,original,1200,675,1,204.202235,966511161,3866044644,367799276,258114848,0,0,seq,,,,,,,
+seq,,original,1200,675,1,203.583529,966511161,3866044644,367799276,258114848,0,1,seq,,,,,,,
+seq,,original,1200,675,1,204.157099,966511161,3866044644,367799276,258114848,0,2,seq,,,,,,,
+omp,orig-omp,original,1200,675,1,206.833572,966511161,3866044644,,,1,0,omp --threads 1 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,206.833234,1.0000,0.000337
+omp,orig-omp,original,1200,675,1,205.652982,966511161,3866044644,,,1,1,omp --threads 1 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,205.652654,1.0000,0.000328
+omp,orig-omp,original,1200,675,1,205.855359,966511161,3866044644,,,1,2,omp --threads 1 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,205.855050,1.0000,0.000309
+omp,orig-omp,original,1200,675,2,104.758252,966511161,3866044644,,,2,0,omp --threads 2 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,104.758027,1.0068,0.000225
+omp,orig-omp,original,1200,675,2,107.008666,966511161,3866044644,,,2,1,omp --threads 2 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,107.008436,1.0071,0.000230
+omp,orig-omp,original,1200,675,2,107.263461,966511161,3866044644,,,2,2,omp --threads 2 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,107.263286,1.0066,0.000175
+omp,orig-omp,original,1200,675,4,55.261471,966511161,3866044644,,,3,0,omp --threads 4 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,55.261368,1.0084,0.000103
+omp,orig-omp,original,1200,675,4,54.787896,966511161,3866044644,,,3,1,omp --threads 4 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,54.787695,1.0080,0.000201
+omp,orig-omp,original,1200,675,4,55.838722,966511161,3866044644,,,3,2,omp --threads 4 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,55.838622,1.0078,0.000100
+omp,orig-omp,original,1200,675,6,39.207982,966511161,3866044644,,,4,0,omp --threads 6 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,39.207904,1.0583,0.000079
+omp,orig-omp,original,1200,675,6,39.238575,966511161,3866044644,,,4,1,omp --threads 6 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,39.238432,1.0594,0.000144
+omp,orig-omp,original,1200,675,6,39.215751,966511161,3866044644,,,4,2,omp --threads 6 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,39.215619,1.0590,0.000132
+omp,orig-omp,original,1200,675,8,32.634334,966511161,3866044644,,,5,0,omp --threads 8 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,32.634209,1.0467,0.000125
+omp,orig-omp,original,1200,675,8,33.165084,966511161,3866044644,,,5,1,omp --threads 8 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,33.161207,1.0380,0.003877
+omp,orig-omp,original,1200,675,8,33.540563,966511161,3866044644,,,5,2,omp --threads 8 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,33.539700,1.0535,0.000863
+omp,orig-omp,original,1200,675,12,24.818264,966511161,3866044644,,,6,0,omp --threads 12 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,24.818056,1.0596,0.000208
+omp,orig-omp,original,1200,675,12,25.115654,966511161,3866044644,,,6,1,omp --threads 12 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,25.115507,1.0599,0.000147
+omp,orig-omp,original,1200,675,12,24.884083,966511161,3866044644,,,6,2,omp --threads 12 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,24.883990,1.0572,0.000094
+omp,orig-omp,original,1200,675,16,20.603003,966511161,3866044644,,,7,0,omp --threads 16 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,20.598998,1.0829,0.004005
+omp,orig-omp,original,1200,675,16,20.484284,966511161,3866044644,,,7,1,omp --threads 16 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,20.476395,1.0793,0.007889
+omp,orig-omp,original,1200,675,16,20.317090,966511161,3866044644,,,7,2,omp --threads 16 --unit row --sched dynamic --chunk 10 --label orig-omp,dynamic,10,row,8,20.316942,1.0677,0.000148

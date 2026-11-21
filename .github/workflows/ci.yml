@@ -1,0 +1,20 @@
+# Every push / pull request: build the CPU programs and check that B1 and the OpenMP
+# variants are still bit-identical to the original program (B0) on an 80x45 image.
+# (The GPU code cannot be tested here: GitHub runners have no NVIDIA GPU.)
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  cpu-bit-identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: build
+        run: make all CXXFLAGS="-O3 -ffp-contract=off -std=c++17 -Wall"
+      - name: bit-identity test
+        run: make test CXXFLAGS="-O3 -ffp-contract=off -std=c++17 -Wall" PY=python

@@ -1,11 +1,25 @@
+# build outputs
 bin/
 *.exe
 *.o
 *.obj
+*.exp
+*.lib
+*.pdb
+gmon.out
+
+# large / regenerable data (images are re-created by the programs)
 *.bin
-results/*.png
-results/*.csv
-__pycache__/
+results/_*/
+results/_*.txt
+
+# raw profiler reports are large; commit a screenshot or the numbers instead
 *.ncu-rep
 *.nsys-rep
+*.qdrep
+
+# tools
+__pycache__/
 .vs/
+.vscode/
+*.swp

@@ -1,0 +1,7 @@
+pixels 810000, total steps 966511161, mean 1193.2, median 1164, max 46614, max/mean 39.1
+step share by region: >100M 38.1 %, 10-100M 26.7 %, <10M 35.2 %
+shadow pixels 28.1 %
+top 0.1 % of pixels carry 0.7 % of the steps
+top 1 % of pixels carry 3.1 % of the steps
+top 10 % of pixels carry 15.8 % of the steps
+row cost max/mean 1.08

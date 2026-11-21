@@ -1,0 +1,4 @@
+RESULT prog=omp label= algo=original W=400 H=225 threads=16 sched=dynamic chunk=1 unit=pixel tile=8 time=2.222876 steps=107433620 evals=429734480 max_busy=2.221489 imbalance=1.0019 overhead=0.001387
+RESULT prog=omp label= algo=ref2 W=400 H=225 threads=16 sched=dynamic chunk=1 unit=pixel tile=8 time=4.340216 steps=215078778 evals=860315112 max_busy=4.339021 imbalance=1.0003 overhead=0.001195
+RESULT prog=omp label= algo=ref4 W=400 H=225 threads=16 sched=dynamic chunk=1 unit=pixel tile=8 time=8.551268 steps=430364389 evals=1721457556 max_busy=8.549480 imbalance=1.0004 overhead=0.001789
+RESULT prog=omp label= algo=ref8 W=400 H=225 threads=16 sched=dynamic chunk=1 unit=pixel tile=8 time=17.067726 steps=861556256 evals=3446225024 max_busy=17.065827 imbalance=1.0006 overhead=0.001898

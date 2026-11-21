@@ -1,0 +1,9 @@
+prog,label,algo,W,H,threads,time,steps,evals,steps_far,steps_mid,cmd_id,cmd,time_median,time_min,time_max,reps,speedup,sched,chunk,unit,tile,max_busy,imbalance,overhead
+seq,,original,1200,675,1,204.157099,966511161,3866044644,367799276,258114848,0,seq,204.157099,203.583529,204.202235,3,1.003,,,,,,,
+omp,orig-omp,original,1200,675,1,205.855359,966511161,3866044644,,,1,omp --threads 1 --unit row --sched dynamic --chunk 10 --label orig-omp,205.855359,205.652982,206.833572,3,0.994,dynamic,10,row,8,205.855050,1.0000,0.000309
+omp,orig-omp,original,1200,675,2,107.263461,966511161,3866044644,,,2,omp --threads 2 --unit row --sched dynamic --chunk 10 --label orig-omp,107.008666,104.758252,107.263461,3,1.913,dynamic,10,row,8,107.263286,1.0066,0.000175
+omp,orig-omp,original,1200,675,4,55.838722,966511161,3866044644,,,3,omp --threads 4 --unit row --sched dynamic --chunk 10 --label orig-omp,55.261471,54.787896,55.838722,3,3.704,dynamic,10,row,8,55.838622,1.0078,0.000100
+omp,orig-omp,original,1200,675,6,39.215751,966511161,3866044644,,,4,omp --threads 6 --unit row --sched dynamic --chunk 10 --label orig-omp,39.215751,39.207982,39.238575,3,5.220,dynamic,10,row,8,39.215619,1.0590,0.000132
+omp,orig-omp,original,1200,675,8,33.540563,966511161,3866044644,,,5,omp --threads 8 --unit row --sched dynamic --chunk 10 --label orig-omp,33.165084,32.634334,33.540563,3,6.172,dynamic,10,row,8,33.539700,1.0535,0.000863
+omp,orig-omp,original,1200,675,12,24.884083,966511161,3866044644,,,6,omp --threads 12 --unit row --sched dynamic --chunk 10 --label orig-omp,24.884083,24.818264,25.115654,3,8.226,dynamic,10,row,8,24.883990,1.0572,0.000094
+omp,orig-omp,original,1200,675,16,20.317090,966511161,3866044644,,,7,omp --threads 16 --unit row --sched dynamic --chunk 10 --label orig-omp,20.484284,20.317090,20.603003,3,9.992,dynamic,10,row,8,20.316942,1.0677,0.000148

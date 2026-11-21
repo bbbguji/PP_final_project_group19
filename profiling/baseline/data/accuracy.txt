@@ -1,0 +1,20 @@
+--- ref4 vs ref8 (convergence of the reference)
+[results/_baseline/acc_ref4.bin] vs reference [results/_baseline/acc_ref8.bin]
+  shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+  brightness error    : RMSE 8.536e-06, max 7.091e-05, >1e-2 in 0 px
+  reference: steps total    861556256, evals total   3446225024, |H|rel median 3.5e-13 p99 1.5e-09
+  test     : steps total    430364389, evals total   1721457556, |H|rel median 6.5e-12 p99 2.5e-08
+--- original vs ref8 (error of the original algorithm)
+[results/_baseline/acc_original.bin] vs reference [results/_baseline/acc_ref8.bin]
+  shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+  brightness error    : RMSE 1.454e-04, max 2.535e-02, >1e-2 in 2 px
+  reference: steps total    861556256, evals total   3446225024, |H|rel median 3.5e-13 p99 1.5e-09
+  test     : steps total    107433620, evals total    429734480, |H|rel median 3.3e-09 p99 7.1e-06
+--- ref8 vs analytic boundary
+results/_baseline/acc_ref8.bin: 400x225, analytic boundary points 8000, image edge points 706
+  distance to image edge [px]: mean 0.305, p95 0.515, max 0.683
+  distance to image edge [M] : mean 0.0167, max 0.0376
+--- original vs analytic boundary
+results/_baseline/acc_original.bin: 400x225, analytic boundary points 8000, image edge points 706
+  distance to image edge [px]: mean 0.305, p95 0.515, max 0.683
+  distance to image edge [M] : mean 0.0167, max 0.0376

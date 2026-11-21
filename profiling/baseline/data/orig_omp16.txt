@@ -1,0 +1,1 @@
+RESULT prog=omp label= algo=original W=1200 H=675 threads=16 sched=dynamic chunk=10 unit=row tile=8 time=20.184384 steps=966511161 evals=3866044644 max_busy=20.182558 imbalance=1.0661 overhead=0.001826

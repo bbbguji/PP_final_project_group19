@@ -1,0 +1,1 @@
+PASS bit-identical: status diff=0, brightness bit diff=0 (of 810000 px)  [results/_baseline/b0.bin vs results/_baseline/b1.bin]

@@ -1,0 +1,1 @@
+RESULT prog=seq label= algo=original W=1200 H=675 threads=1 time=209.090371 steps=966511161 evals=3866044644 steps_far=367799276 steps_mid=258114848

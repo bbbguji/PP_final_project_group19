@@ -1,25 +1,63 @@
-# Build with MSYS2 g++ (Windows: `mingw32-make`, Linux: `make`).
-# All CPU builds share the same flags so that B0, B1 and every OpenMP variant are bit-identical.
-#   -ffp-contract=off : forbid FMA contraction (otherwise -march=native may fuse a*b+c differently)
+# CPU build (Windows: `mingw32-make`, Linux/CI: `make`).  GPU build: scripts\build_cuda.bat
+#
+# All CPU programs share the SAME flags so that B0, B1 and every OpenMP variant are
+# bit-identical.  -ffp-contract=off forbids FMA contraction (a*b+c fused into one rounding),
+# which would otherwise make results differ in the last bit between builds.
 CXX      ?= g++
 CXXFLAGS ?= -O3 -march=native -ffp-contract=off -std=c++17 -Wall
 INC       = -Iinclude
-EXE      ?= .exe
+ifeq ($(OS),Windows_NT)
+  EXE = .exe
+  PY ?= python
+else
+  EXE =
+  PY ?= python3
+endif
 
-BIN = bin/b0_ref$(EXE) bin/seq$(EXE) bin/omp$(EXE)
+HDRS = include/kerr.h include/trace.h include/algos.h include/common.h $(wildcard include/integrators/*.h)
+BIN  = bin/b0_ref$(EXE) bin/seq$(EXE) bin/omp$(EXE)
 
 all: $(BIN)
 
-bin/b0_ref$(EXE): baseline/RTKerrBH_ref.cpp
+bin:
+	mkdir -p bin
+
+bin/b0_ref$(EXE): baseline/RTKerrBH_ref.cpp | bin
 	$(CXX) $(CXXFLAGS) -fopenmp $< -o $@
 
-bin/seq$(EXE): src/seq.cpp include/kerr.h include/common.h
+bin/seq$(EXE): src/seq.cpp $(HDRS) | bin
 	$(CXX) $(CXXFLAGS) $(INC) $< -o $@
 
-bin/omp$(EXE): src/omp.cpp include/kerr.h include/common.h
+bin/omp$(EXE): src/omp.cpp $(HDRS) | bin
 	$(CXX) $(CXXFLAGS) $(INC) -fopenmp $< -o $@
 
-clean:
-	rm -f $(BIN)
+# Quick correctness test (also run by CI): B1 and several OpenMP variants must be
+# bit-identical to B0 on a small image.
+TW ?= 80
+TH ?= 45
+test: all
+	mkdir -p results/_test
+	OMP_NUM_THREADS=4 ./bin/b0_ref$(EXE) $(TW) $(TH) results/_test/b0.bin > /dev/null
+	./bin/seq$(EXE) --w $(TW) --h $(TH) --out results/_test/b1.bin
+	$(PY) eval/validate.py results/_test/b0.bin results/_test/b1.bin
+	./bin/omp$(EXE) --w $(TW) --h $(TH) --threads 4 --unit row   --sched static  --chunk 0  --out results/_test/o1.bin
+	$(PY) eval/validate.py results/_test/b0.bin results/_test/o1.bin
+	./bin/omp$(EXE) --w $(TW) --h $(TH) --threads 4 --unit pixel --sched dynamic --chunk 1  --out results/_test/o2.bin
+	$(PY) eval/validate.py results/_test/b0.bin results/_test/o2.bin
+	./bin/omp$(EXE) --w $(TW) --h $(TH) --threads 4 --unit tile  --sched guided  --chunk 1  --out results/_test/o3.bin
+	$(PY) eval/validate.py results/_test/b0.bin results/_test/o3.bin
+	@echo "ALL TESTS PASSED"
 
-.PHONY: all clean
+# Function-level hotspots with gprof (works with MinGW g++ on any CPU; no install needed).
+# -fno-inline keeps get_derivatives / rk4_step as separate functions so gprof can see them;
+# this makes the program slower, so use it only for the *shares*, never for timings.
+PW ?= 160
+PH ?= 90
+gprof: | bin
+	$(CXX) -O2 -fno-inline -pg -no-pie -ffp-contract=off -std=c++17 $(INC) src/seq.cpp -o bin/seq_gprof$(EXE)
+	cd bin && ./seq_gprof$(EXE) --w $(PW) --h $(PH) > /dev/null && gprof -b -p seq_gprof$(EXE) gmon.out | head -20
+
+clean:
+	rm -f bin/*
+
+.PHONY: all test gprof clean
