@@ -37,7 +37,7 @@ echo [build_cuda] bin\cuda_naive.exe
 nvcc %NVFLAGS% src\cuda\naive.cu -o bin\cuda_naive.exe || set RC=1
 
 REM Variant without the FP64 diagnostic, for the "no FP64 instruction in the FP32 kernel"
-REM check described in profiling/HOWTO.md.
+REM check described in docs/profiling.md.
 if !RC!==0 (
     echo [build_cuda] bin\cuda_naive_nodiag.exe
     nvcc %NVFLAGS% -DKERR_NO_DIAG src\cuda\naive.cu -o bin\cuda_naive_nodiag.exe || set RC=1

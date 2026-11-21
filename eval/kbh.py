@@ -1,4 +1,4 @@
-"""Reader for the KBH1 output format written by every program (see docs/EVALUATION.md)."""
+"""Reader for the KBH1 output format written by every program (see docs/measuring.md)."""
 import sys
 
 import numpy as np

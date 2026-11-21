@@ -83,7 +83,7 @@ inline Totals totals(const std::vector<kerr::PixelResult>& px) {
     return t;
 }
 
-// Output format KBH1 (little endian), see docs/EVALUATION.md:
+// Output format KBH1 (little endian), see docs/measuring.md:
 //   char[4] "KBH1"; int32 W, H, stats_version;
 //   int8 status[W*H]; double brightness[W*H];
 //   stats_version >= 2: int32 steps[], evals[], steps_far[], steps_mid[]; double h_rel[]
