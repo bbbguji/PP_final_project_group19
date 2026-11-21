@@ -1,0 +1,11 @@
+bin/
+*.exe
+*.o
+*.obj
+*.bin
+results/*.png
+results/*.csv
+__pycache__/
+*.ncu-rep
+*.nsys-rep
+.vs/
