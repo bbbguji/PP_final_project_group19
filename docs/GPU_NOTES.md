@@ -35,8 +35,9 @@ RTX 40 系列支援 compute preemption（Windows 可以中途暫停 kernel 去�
 
 ## FP32 的已知問題（baseline 就有）
 
-- **有光線卡住**：FP32 版有少數經過極點附近的光線跑到 `max_steps = 2,000,000` 才停（FP64 最多 46614 步）。可能原因是步長被壓到下限 `1e-5`，在 r ≈ 數百 M 時，`r + h·dr` 小於 float 的最小可分辨差（ulp），位置不再改變。這讓 FP32 kernel 反而比 FP64 慢，是 GPU 精度研究的第一個題目。
-- FP32 kernel 裡仍有少量 FP64 指令（`DMUL` + `F2F`），來自 `sinf/cosf` 的範圍化簡路徑。檢查方式見 `profiling/HOWTO.md`。
+- **有光線卡住**：FP32 版有少數經過極點附近的光線跑到 `max_steps = 2,000,000` 才停（FP64 最多 46614 步）。可能原因是步長被壓到下限 `1e-5`，在 r ≈ 數百 M 時，`r + h·dr` 小於 float 的最小可分辨差（ulp），位置不再改變。這讓 FP32 kernel 整體反而比 FP64 慢，是 GPU 精度研究的第一個題目。
+- 在沒有卡住光線的區段，FP32 比 FP64 快 19 倍（Nsight 實測，見 baseline 報告第 7 節）。RTX 4060 的 FP64 只有 FP32 的 1/64，FP64 kernel 的 FP64 pipe 使用率約 89 %。
+- FP32 kernel 裡的 FP64 指令只佔 0.008 %，可以忽略。檢查方式見 `profiling/HOWTO.md`。
 
 ## Nsight Compute 權限
 

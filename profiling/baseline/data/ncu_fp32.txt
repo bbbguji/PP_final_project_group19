@@ -1,0 +1,122 @@
+==PROF== Connected to process 22208 (C:\college\大四上\平行程式設計\Project_Proposal\Project\bin\cuda_naive.exe)
+==PROF== Profiling "trace_kernel": 0%..
+==WARNING== Launching the workload is taking more time than expected. If this continues to hang, terminate the profile and re-try by profiling the range of all related launches using '--replay-mode range'. See https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#replay for more details.
+..50%....100% - 10 passes
+RESULT prog=cuda_naive label= algo=original W=1200 H=675 precision=fp32 block=8x8 launches=22 time=59.009078 steps=1037927985 evals=4151711940
+==PROF== Disconnected from process 22208
+[22208] cuda_naive.exe@127.0.0.1
+  void trace_kernel<AlgoTag<OriginalRK4>, float>(PixelResult *, int, int, int, int, Params) (150, 4, 1)x(8, 8, 1), Context 1, Stream 7, Device 0, CC 8.9
+    Section: Command line profiler metrics
+    ------------------------------------------------------------ ----------- --------------
+    Metric Name                                                  Metric Unit   Metric Value
+    ------------------------------------------------------------ ----------- --------------
+    sm__inst_executed_pipe_fma.avg.pct_of_peak_sustained_active            %           7.82
+    sm__inst_executed_pipe_fp64.avg.pct_of_peak_sustained_active           %           0.01
+    smsp__inst_executed.sum                                             inst 12,350,468,691
+    smsp__inst_executed_pipe_fp64.sum                                   inst        195,600
+    smsp__thread_inst_executed_per_inst_executed.ratio                                 9.47
+    ------------------------------------------------------------ ----------- --------------
+
+    Section: GPU Speed Of Light Throughput
+    ----------------------- ----------- --------------
+    Metric Name             Metric Unit   Metric Value
+    ----------------------- ----------- --------------
+    DRAM Frequency                  Ghz           8.07
+    SM Frequency                    Ghz           2.45
+    Elapsed Cycles                cycle 10,650,427,302
+    Memory Throughput                 %           0.53
+    DRAM Throughput                   %           0.53
+    Duration                          s           4.34
+    L1/TEX Cache Throughput           %           0.00
+    L2 Cache Throughput               %           0.17
+    SM Active Cycles              cycle 937,699,074.96
+    Compute (SM) Throughput           %           1.21
+    ----------------------- ----------- --------------
+
+    OPT   This workload exhibits low compute throughput and memory bandwidth utilization relative to the peak           
+          performance of this device. Achieved compute throughput and/or memory bandwidth below 60.0% of peak           
+          typically indicate latency issues. Look at Scheduler Statistics and Warp State Statistics for potential       
+          reasons.                                                                                                      
+
+    Section: Compute Workload Analysis
+    -------------------- ----------- ------------
+    Metric Name          Metric Unit Metric Value
+    -------------------- ----------- ------------
+    Executed Ipc Active   inst/cycle         0.55
+    Executed Ipc Elapsed  inst/cycle         0.05
+    Issue Slots Busy               %         1.21
+    Issued Ipc Active     inst/cycle         0.55
+    SM Busy                        %         1.21
+    -------------------- ----------- ------------
+
+    WRN   The optional metric inst_executed could not be found. Collecting it as an additional metric could enable the  
+          rule to provide more guidance.                                                                                
+    ----- --------------------------------------------------------------------------------------------------------------
+    OPT   Est. Local Speedup: 99.31%                                                                                    
+          All compute pipelines are under-utilized. Either this workload is very small or it doesn't issue enough warps 
+          per scheduler. Check the Launch Statistics and Scheduler Statistics sections for further details.             
+
+    Section: Launch Statistics
+    -------------------------------- --------------- ---------------
+    Metric Name                          Metric Unit    Metric Value
+    -------------------------------- --------------- ---------------
+    Block Size                                                    64
+    # Launches                                                     1
+    Function Cache Configuration                     CachePreferNone
+    Grid Size                                                    600
+    Registers Per Thread             register/thread              72
+    Shared Memory Configuration Size           Kbyte           32.77
+    Driver Shared Memory Per Block       Kbyte/block            1.02
+    Dynamic Shared Memory Per Block       byte/block               0
+    Static Shared Memory Per Block        byte/block               0
+    # SMs                                         SM              24
+    Stack Size                                                 1,024
+    Threads                                   thread          38,400
+    # TPCs                                                        12
+    Enabled TPC IDs                                              all
+    Uses Green Context                                             0
+    Waves Per SM                                                1.79
+    -------------------------------- --------------- ---------------
+
+    OPT   This kernel launch is configured to execute 64 threads per block. Block sizes below 128 threads limit the     
+          scheduler's ability to hide instruction latency through warp-level parallelism. Consider increasing the       
+          block size to at least 128 threads. See the Hardware Model                                                    
+          (https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#metrics-hw-model) description for more      
+          details on launch configurations.                                                                             
+    ----- --------------------------------------------------------------------------------------------------------------
+    OPT   Est. Speedup: 50%                                                                                             
+          A wave of thread blocks is defined as the maximum number of blocks that can be executed in parallel on the    
+          target GPU. The number of blocks in a wave depends on the number of multiprocessors and the theoretical       
+          occupancy of the kernel. This kernel launch results in 1 full waves and a partial wave of 264 thread blocks.  
+          Under the assumption of a uniform execution duration of all thread blocks, this partial wave may account for  
+          up to 50.0% of the total runtime of this kernel. Try launching a grid with no partial wave. The overall       
+          impact of this tail effect also lessens with the number of full waves executed for a grid. See the Hardware   
+          Model (https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#metrics-hw-model) description for     
+          more details on launch configurations.                                                                        
+
+    Section: Occupancy
+    ------------------------------- ----------- ------------
+    Metric Name                     Metric Unit Metric Value
+    ------------------------------- ----------- ------------
+    Block Limit SM                        block           24
+    Block Limit Registers                 block           14
+    Block Limit Shared Mem                block           32
+    Block Limit Warps                     block           24
+    Theoretical Active Warps per SM        warp           28
+    Theoretical Occupancy                     %        58.33
+    Achieved Occupancy                        %         5.86
+    Achieved Active Warps Per SM           warp         2.81
+    ------------------------------- ----------- ------------
+
+    OPT   Est. Local Speedup: 89.95%                                                                                    
+          The difference between calculated theoretical (58.3%) and measured achieved occupancy (5.9%) can be the       
+          result of warp scheduling overheads or workload imbalances during the kernel execution. Load imbalances can   
+          occur between warps within a block as well as across blocks of the same kernel. See the CUDA Best Practices   
+          Guide (https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#occupancy) for more details on     
+          optimizing occupancy.                                                                                         
+    ----- --------------------------------------------------------------------------------------------------------------
+    OPT   Est. Local Speedup: 41.67%                                                                                    
+          The 7.00 theoretical warps per scheduler this kernel can issue according to its occupancy are below the       
+          hardware maximum of 12. This kernel's theoretical occupancy (58.3%) is limited by the number of required      
+          registers.                                                                                                    
+
