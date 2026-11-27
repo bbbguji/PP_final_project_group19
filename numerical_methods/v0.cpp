@@ -4,6 +4,7 @@
 #include <cmath>
 #include <omp.h>
 #include <algorithm>
+#include "integrators.hpp" // Shared experiment counters and adaptive methods.
 
 // ================= PARAMETERS ================
 const double M = 1.0; // Mass
@@ -148,21 +149,20 @@ void rk4_step(State& s, double h) {
 }
 
 // ================= Main =================
-int main() {
+int main(int argc, char** argv) try {
+    // V0: fixed experimental configuration and separate output directory.
+    const auto opts = expm::parse(argc, argv, "v0", expm::Method::Heuristic, MAX_STEPS);
+    expm::Experiment experiment(opts, W, H);
     std::cout << "Starting Kerr Ray Tracer...\n";
     std::cout << "Resolution: " << W << " x " << H << "\n";
     
-    std::vector<double> image_data(W * H * 2);
-
+    // Time only the trace loop (including ray initialization and shading).
+    // Keep the original row scheduling; stdout and file I/O stay outside it.
+    const double start = omp_get_wtime();
     #pragma omp parallel for schedule(dynamic, 10)
-    for (int y = 0; y < H; y++) {
-        
-        if (y % 20 == 0) {
-            #pragma omp critical
-            std::cout << "\rRendering row " << y << " / " << H << std::flush;
-        }
-
-        for (int x = 0; x < W; x++) {
+    for (int y = 0; y < H; y += opts.stride) {
+        if (y == 0) experiment.threads = omp_get_num_threads();
+        for (int x = 0; x < W; x += opts.stride) {
 
             double alpha = ((double)x/W - 0.5) * FOV;
             double beta  = ((double)y/H - 0.5) * FOV * ((double)H/W);
@@ -195,10 +195,15 @@ int main() {
             int escaped_status = 0; 
             double sky_brightness = 0.0;
 
-            if (V_angular < 0.0) {
+            // Distinguish real shadow rays from numerical failures.
+            expm::Status status = expm::Status::InvalidInit;
+            expm::Counts counts;
+            if (std::isfinite(V_angular) && V_angular < 0.0) {
                 s.pr = -std::sqrt(-V_angular / inv_grr);
 
-                for (int i = 0; i < MAX_STEPS; i++) {
+                status = expm::Status::MaxSteps;
+                if (!expm::finite(s)) status = expm::Status::NonFinite;
+                for (int i = 0; i < opts.max_steps && status == expm::Status::MaxSteps; i++) {
                     double dist_to_horizon = s.r - R_HORIZON;
                     
                     // Using larger steps when far to save performance but extremely small steps near the horizon for precision
@@ -222,13 +227,19 @@ int main() {
 
                     rk4_step(s, h);
 
+                    counts.eval(4); counts.accept(); // Four RHS calls in the original RK4.
+                    // A nonfinite state is a failure, not a captured ray.
+                    if (!expm::finite(s)) { status = expm::Status::NonFinite; break; }
+
                     // Checks
                     if (s.r < R_HORIZON + 0.005) {
                         escaped_status = 0; // Shadow
+                        status = expm::Status::Captured;
                         break; 
                     }
                     if (s.r > MAX_DIST) { 
                         escaped_status = 1; // Sky
+                        status = expm::Status::Escaped;
                         break; 
                     }
                 }
@@ -257,24 +268,18 @@ int main() {
                 }
             }
 
-            image_data[2*(y*W+x)+0] = (double)escaped_status;
-            image_data[2*(y*W+x)+1] = sky_brightness;
+            // Preserve original mask/brightness semantics for rendering.
+            if (!std::isfinite(sky_brightness)) {
+                status = expm::Status::NonFinite;
+                escaped_status = 0; sky_brightness = 0.0;
+            }
+            experiment.record(x, y, escaped_status, sky_brightness, status, counts);
         }
     }
-
-    std::cout << "\nWriting output to RToutput.dat...\n";
-    std::ofstream out("RToutput.dat");
-    out << W << " " << H << "\n";
-    for (int y = 0; y < H; y++) {
-        for (int x = 0; x < W; x++) {
-            out << x << " " << y << " " 
-                << image_data[2*(y*W+x)+0] << " " 
-                << image_data[2*(y*W+x)+1] << "\n";
-        }
-    }
-    out.close();
-
-    std::cout << "Done.\n";
+    experiment.elapsed = omp_get_wtime() - start;
+    experiment.finish(sizeof(State)); // Aggregate and write only after timing.
     return 0;
-
+} catch (const std::exception& e) {
+    std::cerr << "Error: " << e.what() << '\n';
+    return 1;
 }

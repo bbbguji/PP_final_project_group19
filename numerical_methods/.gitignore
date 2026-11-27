@@ -1,0 +1,41 @@
+# Build artifacts (only under numerical_methods)
+/bin/
+/build/
+*.o
+*.obj
+*.exe
+*.out
+*.so
+*.a
+*.d
+
+# Local experiment outputs: CSV, DAT, benchmark logs and rendered images
+/results/
+/RToutput*.dat
+/shadow_fixed.dat
+/BH.png
+
+# Profiling artifacts
+*.prof
+*.profraw
+*.profdata
+*.ncu-rep
+*.nsys-rep
+*.qdrep
+gmon.out
+perf.data
+perf.data.*
+
+# Python and local tools
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.vscode/
+
+# Temporary files
+*.tmp
+*.log
+*.swp
+*~
