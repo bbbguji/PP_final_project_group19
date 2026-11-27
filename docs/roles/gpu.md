@@ -15,15 +15,15 @@
 | naive kernel FP32（block 8×8） | **19.0 s，比 FP64 還慢** | 同上 |
 | FP64 的瓶頸 | FP64 運算單元使用率 89 %；SIMT 效率 94.5 % 不是問題 | [baseline gpu.md](../../profiling/baseline/gpu.md#nsight-compute瓶頸在哪) |
 | FP32 在一般區段 | **比 FP64 快 19 倍**（46.5 ms 對 890 ms） | 同上 |
-| FP32 為什麼整體反而慢 | 33 條朝極軸的光線卡到 200 萬步上限，同一段的 GPU 實際使用率只剩 6 % | [baseline gpu.md](../../profiling/baseline/gpu.md#fp32-為什麼反而比較慢) |
+| FP32 為什麼整體反而慢 | 33 條朝極軸的光線卡到 200 萬步上限（原因：θ 在極軸附近凍結，見 [診斷](../../profiling/gpu_fp32_stuck/README.md)），同一段的 GPU 實際使用率只剩 6 % | [baseline gpu.md](../../profiling/baseline/gpu.md#fp32-為什麼反而比較慢) |
 | FP32 準確度 | 33 px 陰影判定錯（數量和卡住的光線相同）；276 px 亮度誤差 > 1 % | 同上 |
 
 ## 優先順序
 
 | # | 工作 | 預期 |
 | --- | --- | --- |
-| 1 | **修好 FP32 卡住的光線**：位置 r 用 FP64、其餘 FP32（混合精度），或在極軸附近改走 FP64 | FP32 速度可以完全發揮，粗估 **100× 以上** |
-| 2 | **確認 FP32 / 混合精度的準確度**：和 ref8 比（見 [measuring.md](../measuring.md)） | 決定能不能用 |
+| 1 | **修好 FP32 卡住的光線**：讓 θ 的累加不被四捨五入吃掉。候選：位置用 FP64 累加、Kahan 補償累加、θ 改存離極軸的距離（[比較表](../../profiling/gpu_fp32_stuck/README.md#4-修法的方向下一步要比較的)） | FP32 速度可以完全發揮，粗估 **100× 以上** |
+| 2 | **確認 FP32 / 混合精度的準確度**：和 ref8 比（見 [measuring.md](../measuring.md)）。排除卡住的光線後，FP32 的亮度 RMSE 仍是 FP64 的 40 倍 | 決定能不能用 |
 | 3 | **persistent threads + 工作佇列**：每個執行緒做完一條光線就去領下一條 | 處理剩下的長尾；FP64 下最多省約 5 % |
 | 4 | 比較 block 形狀、每個執行緒的暫存器數 | 次要 |
 
