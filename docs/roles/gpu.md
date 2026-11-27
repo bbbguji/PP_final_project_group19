@@ -47,6 +47,22 @@
 
 ## 驗收
 
+**每次改了 GPU 程式碼，push 前先跑**（GitHub 的 CI 沒有 GPU，測不到 GPU 程式）：
+
+```sh
+scripts/build_cuda.bat
+mingw32-make gpu-test        # 約 30 秒，要印出 GPU TESTS PASSED
+```
+
+`gpu-test` 在 160×90 的小圖上做三件事：
+- FP64 用 3 種 block 形狀 × 3 種 `--rows-per-launch`，每種都必須和 B1 的陰影判定 0 px 不同、亮度 RMSE ≤ 1e-9；
+- FP32 只回報（目前有已知的卡住光線問題）；
+- 錯誤的參數必須被拒絕。
+
+新的 kernel 只要把執行檔名加進 `eval/test_gpu.py` 的 `KERNELS` 就能套用。
+
+正式量測與準確度：
+
 ```sh
 python eval/bench.py --plan gpu_naive --w 1200 --h 675 --reps 5 --check   # 時間 + 自動和 B1 比對
 mkdir -p results/_g

@@ -3,7 +3,9 @@
   python eval/validate.py REF.bin TEST.bin          bit-identical check (CPU versions).
                                                      Exit code 0 = PASS, 1 = FAIL.
   python eval/validate.py REF.bin TEST.bin --tol    tolerance report (GPU, FP32, new algorithms).
-                                                     Always exit 0; read the numbers.
+                                                     Exit 0 unless a threshold below is exceeded.
+      --max-mismatch N    FAIL if more than N pixels disagree on shadow/sky
+      --max-rmse X        FAIL if the brightness RMSE (pixels that are sky in both) exceeds X
 
 Typical references:
   * B0 (bin/b0_ref)                 -> must match bit for bit for every CPU program with --algo original
@@ -42,7 +44,21 @@ def bit_identical(ref, test):
     return ok
 
 
-def tolerance(ref, test):
+def tol_metrics(ref, test):
+    """Numbers used by the tolerance check (also imported by eval/test_gpu.py)."""
+    mism = ref["status"] != test["status"]
+    both_sky = (ref["status"] == 1) & (test["status"] == 1)
+    err = np.abs(ref["brightness"] - test["brightness"])[both_sky]
+    m = {"mismatch": int(mism.sum()),
+         "rmse": float(np.sqrt(np.mean(err ** 2))) if err.size else 0.0,
+         "max_err": float(err.max()) if err.size else 0.0}
+    if test["version"] >= 2:
+        m["steps"] = int(test["steps"].sum())
+        m["max_steps"] = int(test["steps"].max())
+    return m
+
+
+def tolerance(ref, test, max_mismatch=None, max_rmse=None):
     n = ref["W"] * ref["H"]
     mism = ref["status"] != test["status"]
     edge = boundary_mask(ref["status"])
@@ -64,7 +80,15 @@ def tolerance(ref, test):
             h = d["h_rel"][m]
             print(f"  {name:9s}: steps total {int(d['steps'].sum()):>12d}, evals total {int(d['evals'].sum()):>12d},"
                   f" |H|rel median {np.median(h):.1e} p99 {np.percentile(h, 99):.1e}")
-    return True
+    m = tol_metrics(ref, test)
+    ok = True
+    if max_mismatch is not None and m["mismatch"] > max_mismatch:
+        print(f"  FAIL: shadow/sky mismatch {m['mismatch']} > {max_mismatch}"); ok = False
+    if max_rmse is not None and m["rmse"] > max_rmse:
+        print(f"  FAIL: brightness RMSE {m['rmse']:.3e} > {max_rmse:.3e}"); ok = False
+    if (max_mismatch is not None or max_rmse is not None) and ok:
+        print("  PASS: within thresholds")
+    return ok
 
 
 def main():
@@ -72,12 +96,14 @@ def main():
     ap.add_argument("ref")
     ap.add_argument("test")
     ap.add_argument("--tol", action="store_true", help="tolerance report instead of bit-identity")
+    ap.add_argument("--max-mismatch", type=int, help="with --tol: max shadow/sky mismatching pixels")
+    ap.add_argument("--max-rmse", type=float, help="with --tol: max brightness RMSE")
     a = ap.parse_args()
     ref, test = load(a.ref), load(a.test)
     if (ref["W"], ref["H"]) != (test["W"], test["H"]):
         print(f"FAIL size mismatch {ref['W']}x{ref['H']} vs {test['W']}x{test['H']}")
         sys.exit(1)
-    ok = tolerance(ref, test) if a.tol else bit_identical(ref, test)
+    ok = tolerance(ref, test, a.max_mismatch, a.max_rmse) if a.tol else bit_identical(ref, test)
     sys.exit(0 if ok else 1)
 
 
