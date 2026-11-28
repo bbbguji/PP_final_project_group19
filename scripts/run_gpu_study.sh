@@ -5,7 +5,7 @@
 #        High performance power plan, committed code (git_dirty = false),
 #        and the TDR delay raised to 600 s for the --rows-per-launch 0 runs (docs/roles/gpu.md).
 # Time on the i5-12600K + RTX 4060: about 4 hours, mostly B1 at the large sizes.
-#   STEPS="1 2 3" selects steps (default all).
+#   STEPS="1 2 3" selects steps (default 0-3; step 4 = Nsight + block sweep, ~1.5 h, run separately).
 set -euo pipefail
 PY=${PY:-python}
 OUT=profiling/gpu_precision
@@ -28,7 +28,9 @@ if want 1; then
   for s in $SIZES; do W=${s%x*}; H=${s#*x}
     f=$REF/ref8_${s}.bin
     if [ -f "$f" ]; then echo "$f exists"; continue; fi
-    rows=$(( 4800 / W )); [ $rows -lt 1 ] && rows=1     # ref8 is 8x slower per step: 1/8 of the usual band
+    # ref8 is 8x slower per step.  Bands of ~38400/W rows (as in eval/plans.py) keep the GPU full;
+    # with the TDR delay at 600 s each band stays far below the limit (4K: 10 rows, ~6.5 s).
+    rows=$(( 38400 / W )); [ $rows -lt 1 ] && rows=1
     ./bin/cuda_naive.exe --w $W --h $H --precision fp64 --algo ref8 --block 8x8 --rows-per-launch $rows --out $f
   done | tee -a $D/ref8_runs.txt
 fi
@@ -51,10 +53,39 @@ if want 3; then
     else extra="--reps 5 --seq-reps 3"; fi
     $PY eval/bench.py --plan gpu_sizes --w $W --h $H $extra --label $s --check --save-bin | tee $D/sizes_bench_$s.txt
     P=$(latest gpu_sizes $s)
+    # ring width scaled with the resolution (3 px at 1200 wide), so it covers the same angle at every size
+    edge=$(( (3 * W + 600) / 1200 )); [ $edge -lt 1 ] && edge=1
     $PY eval/precision_report.py $REF/ref8_${s}.bin "OMP16=$P/cmd00.bin" \
       "FP64_bands=$P/cmd01.bin" "FP64_one=$P/cmd02.bin" "mix_all_bands=$P/cmd03.bin" "mix_all_one=$P/cmd04.bin" \
-      "kahan_bands=$P/cmd05.bin" "kahan_one=$P/cmd06.bin" --csv $D/sizes_accuracy_$s.csv | tee $D/sizes_accuracy_$s.txt
+      "kahan_bands=$P/cmd05.bin" "kahan_one=$P/cmd06.bin" --edge $edge --csv $D/sizes_accuracy_$s.csv | tee $D/sizes_accuracy_$s.txt
     rm -f $P/*.bin                     # ~2 GB at 3840x2160; the numbers are kept in the CSVs
+  done
+fi
+
+if want 4; then
+  log "4. Nsight on the fixed FP32 kernels, and block-shape sweep (one launch)"
+  NCU=${NCU:-"/c/Program Files/NVIDIA Corporation/Nsight Compute 2026.4.0/ncu.bat"}
+  mkdir -p $D/ncu/raw
+  for al in mix_all kahan; do
+    for sk in 1 11; do                   # launch 1 = rows 0-31 (pole region), launch 11 = rows 320-351
+      rows=$([ $sk = 1 ] && echo 000-031 || echo 320-351)
+      "$NCU" --launch-skip $sk --launch-count 1 --kernel-name regex:trace_kernel \
+        --section SpeedOfLight --section Occupancy --section LaunchStats \
+        --metrics smsp__thread_inst_executed_per_inst_executed.ratio,sm__inst_executed_pipe_fp64.avg.pct_of_peak_sustained_active,sm__inst_executed_pipe_fma.avg.pct_of_peak_sustained_active,sm__inst_executed_pipe_xu.avg.pct_of_peak_sustained_active \
+        ./bin/cuda_naive.exe --w 1200 --h 675 --precision fp32 --algo $al --block 8x8 --rows-per-launch 32 \
+        > $D/ncu/raw/ncu_fp32_${al}_rows${rows}.txt 2>&1
+    done
+  done
+  : > $D/block_sweep.txt
+  for s in 1200x675 3840x2160; do W=${s%x*}; H=${s#*x}
+    for pa in "fp32 kahan" "fp64 original"; do set -- $pa
+      for b in 32x1 16x2 8x4 32x2 16x4 8x8 32x4 16x8 8x16 32x8 16x16; do
+        for rep in 1 2 3; do
+          ./bin/cuda_naive.exe --w $W --h $H --precision $1 --algo $2 --block $b --rows-per-launch 0 \
+            | grep RESULT | tee -a $D/block_sweep.txt
+        done
+      done
+    done
   done
 fi
 

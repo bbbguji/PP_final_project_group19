@@ -1,0 +1,10 @@
+reference results/_ref/ref8_800x450.bin: 800x450, sky 258856 px, of which within 2 px of the shadow edge (ring) 3894 px (1.50 %)
+label                  mismatch maxstep  RMSE all RMSE rest RMSE ring  >1% px (ring)  |H| med        steps
+OMP16                         0       0  7.38e-05  1.21e-05  5.94e-04       2      2  2.3e-09    429504495
+FP64_bands                    0       0  7.38e-05  1.21e-05  5.94e-04       2      2  2.3e-09    429504495
+FP64_one                      0       0  7.38e-05  1.21e-05  5.94e-04       2      2  2.3e-09    429504495
+mix_all_bands                 0       0  2.91e-04  1.61e-05  2.37e-03      15     15  5.2e-08    429504931
+mix_all_one                   0       0  2.91e-04  1.61e-05  2.37e-03      15     15  5.2e-08    429504931
+kahan_bands                   0       0  2.94e-04  1.62e-05  2.39e-03      15     15  5.2e-08    429504879
+kahan_one                     0       0  2.94e-04  1.62e-05  2.39e-03      15     15  5.2e-08    429504879
+wrote profiling/gpu_precision/data/sizes_accuracy_800x450.csv

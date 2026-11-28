@@ -1,0 +1,8 @@
+reference results/_ref/ref8_1200x675.bin: 1200x675, sky 582428 px, of which within 3 px of the shadow edge (ring) 7978 px (1.37 %)
+label                  mismatch maxstep  RMSE all RMSE rest RMSE ring  >1% px (ring)  |H| med        steps
+FP64                          0       0  5.79e-05  1.21e-05  4.84e-04       4      4  2.3e-09    966511161
+FP32                         33      33  2.26e-03  1.13e-04  1.93e-02     277    271  7.8e-07   1037927985
+FP32+mix_pos                  0       0  2.34e-03  3.31e-05  2.00e-02     245    245  6.7e-07    966511491
+FP32+mix_all                  0       0  1.52e-03  1.68e-05  1.30e-02      77     77  5.2e-08    966511952
+FP32+kahan                    0       0  1.47e-03  1.66e-05  1.25e-02      78     78  5.2e-08    966511951
+wrote profiling/gpu_precision/data/precision_accuracy_1200x675.csv

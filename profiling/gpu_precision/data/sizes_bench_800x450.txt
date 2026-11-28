@@ -1,0 +1,40 @@
+B1 (seq, original, pinned to CPU 0): median 93.664 s of 3 (min 93.370, max 93.742), steps 429504495
+[00] omp --threads 16 --unit row --sched dynamic --chunk 10 --label orig-omp median   10.073 s  speedup   9.30
+     PASS bit-identical: status diff=0, brightness bit diff=0 (of 360000 px)  [results\gpu_sizes\20261129-0403_800x450\B1.bin vs results\gpu_sizes\20261129-0403_800x450\cmd00.bin]
+[01] cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 48 median    8.161 s  speedup  11.48
+     [results\gpu_sizes\20261129-0403_800x450\cmd01.bin] vs reference [results\gpu_sizes\20261129-0403_800x450\B1.bin]
+       shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+       brightness error    : RMSE 8.673e-13, max 1.874e-10, >1e-2 in 0 px
+       reference: steps total    429504495, evals total   1718017980, |H|rel median 3.3e-09 p99 7.1e-06
+       test     : steps total    429504495, evals total   1718017980, |H|rel median 3.3e-09 p99 7.1e-06
+[02] cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 0 median    5.810 s  speedup  16.12
+     [results\gpu_sizes\20261129-0403_800x450\cmd02.bin] vs reference [results\gpu_sizes\20261129-0403_800x450\B1.bin]
+       shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+       brightness error    : RMSE 8.673e-13, max 1.874e-10, >1e-2 in 0 px
+       reference: steps total    429504495, evals total   1718017980, |H|rel median 3.3e-09 p99 7.1e-06
+       test     : steps total    429504495, evals total   1718017980, |H|rel median 3.3e-09 p99 7.1e-06
+[03] cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 48 median    0.527 s  speedup 177.60
+     [results\gpu_sizes\20261129-0403_800x450\cmd03.bin] vs reference [results\gpu_sizes\20261129-0403_800x450\B1.bin]
+       shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+       brightness error    : RMSE 2.738e-04, max 8.310e-02, >1e-2 in 16 px
+       reference: steps total    429504495, evals total   1718017980, |H|rel median 3.3e-09 p99 7.1e-06
+       test     : steps total    429504931, evals total   1718019724, |H|rel median 7.9e-08 p99 4.9e-05
+[04] cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 0 median    0.233 s  speedup 401.82
+     [results\gpu_sizes\20261129-0403_800x450\cmd04.bin] vs reference [results\gpu_sizes\20261129-0403_800x450\B1.bin]
+       shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+       brightness error    : RMSE 2.738e-04, max 8.310e-02, >1e-2 in 16 px
+       reference: steps total    429504495, evals total   1718017980, |H|rel median 3.3e-09 p99 7.1e-06
+       test     : steps total    429504931, evals total   1718019724, |H|rel median 7.9e-08 p99 4.9e-05
+[05] cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 48 median    0.512 s  speedup 182.98
+     [results\gpu_sizes\20261129-0403_800x450\cmd05.bin] vs reference [results\gpu_sizes\20261129-0403_800x450\B1.bin]
+       shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+       brightness error    : RMSE 2.772e-04, max 8.104e-02, >1e-2 in 14 px
+       reference: steps total    429504495, evals total   1718017980, |H|rel median 3.3e-09 p99 7.1e-06
+       test     : steps total    429504879, evals total   1718019516, |H|rel median 7.9e-08 p99 4.9e-05
+[06] cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 0 median    0.220 s  speedup 425.93
+     [results\gpu_sizes\20261129-0403_800x450\cmd06.bin] vs reference [results\gpu_sizes\20261129-0403_800x450\B1.bin]
+       shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+       brightness error    : RMSE 2.772e-04, max 8.104e-02, >1e-2 in 14 px
+       reference: steps total    429504495, evals total   1718017980, |H|rel median 3.3e-09 p99 7.1e-06
+       test     : steps total    429504879, evals total   1718019516, |H|rel median 7.9e-08 p99 4.9e-05
+wrote results\gpu_sizes\20261129-0403_800x450/ (runs.csv, summary.csv, meta.json)

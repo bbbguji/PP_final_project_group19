@@ -24,16 +24,16 @@
 | # | 工作 | 產出 |
 | --- | --- | --- |
 | 0 | ✅ **硬體上限**：CPU / GPU 的 FP32、FP64 峰值微測試 | [峰值測試](../../profiling/peak_flops/README.md) |
-| 1 | **混合精度**：導數用 FP32，位置的累加用 FP64，寫成新的積分器，修好 FP32 卡住的光線（[修法比較](../../profiling/gpu_fp32_stuck/README.md#4-修法的方向下一步要比較的)） | 新積分器 + `gpu-test` 通過 |
-| 2 | **精度比較**：純 FP64、純 FP32、混合精度，比較時間和對 ref8 的誤差（陰影判定、亮度 RMSE） | 時間 × 誤差的比較表 |
-| 3 | **大圖**：400×225、800×450、1200×675、1920×1080、3840×2160，每種都跑 B1、CPU 最強版本、GPU 各精度，以及 ref8；另外比較分段 / 不分段 launch | 時間、加速比對像素數的圖 |
+| 1 | ✅ **混合精度**：導數用 FP32，位置的累加用 FP64，寫成新的積分器，修好 FP32 卡住的光線（[修法比較](../../profiling/gpu_fp32_stuck/README.md#4-修法的方向下一步要比較的)） | `mix_pos`、`mix_all`、`kahan`，`gpu-test` 通過（[GPU 精度與大小研究](../../profiling/gpu_precision/README.md) §1） |
+| 2 | ✅ **精度比較**：純 FP64、純 FP32、混合精度，比較時間和對 ref8 的誤差（陰影判定、亮度 RMSE） | [GPU 精度與大小研究](../../profiling/gpu_precision/README.md) §2–3。FP32+kahan 最好；FP32 在光環的亮度誤差比 FP64 大，**要組內決定是否接受** |
+| 3 | ✅ **大圖**：400×225、800×450、1200×675、1920×1080、3840×2160，每種都跑 B1、CPU 最強版本、GPU 各精度，以及 ref8；另外比較分段 / 不分段 launch | [GPU 精度與大小研究](../../profiling/gpu_precision/README.md) §4–5 |
 | 4 | **GPU 排程優化**：persistent threads + 工作佇列，套用在第 2 步最好的精度上 | 和 naive 比的時間、SIMT 效率 |
 
 ### 報告裡必須說明的三件事
 
-1. **跟哪個 CPU 比、GPU 有沒有做排程優化。** 目前最強的 CPU 是 Orig-OMP 16 執行緒（20.5 s）；最後要換成 CPU 組最好的版本。naive kernel 完全沒有排程優化（一個執行緒固定一個像素）。CPU 全部是 FP64，所以 GPU 的 FP32 數字一定要附上對 ref8 的誤差。
-2. **圖更大時 GPU 的優勢會不會出來。** 用第 3 步的數據回答；注意每次 launch 的像素數也會影響 GPU 吃不吃得滿。
-3. **FP64 為什麼慢。** 用 [峰值測試](../../profiling/peak_flops/README.md) 的兩張圖：硬體比例（實測 1/67）和 Nsight 的 FP64 單元使用率（89 %）。
+1. **跟哪個 CPU 比、GPU 有沒有做排程優化。** 目前最強的 CPU 是 Orig-OMP 16 執行緒（20.5 s）；最後要換成 CPU 組最好的版本。naive kernel 完全沒有排程優化（一個執行緒固定一個像素），但一次 launch 時 GPU 硬體會動態分配 block，比分段快 1.3–3.1 倍（[§5](../../profiling/gpu_precision/README.md#5-gpu-本身的排程)）。CPU 全部是 FP64，所以 GPU 的 FP32 數字一定要附上對 ref8 的誤差（[§3](../../profiling/gpu_precision/README.md#3-誤差對-ref8)）。
+2. **圖更大時 GPU 的優勢會不會出來。** [§4](../../profiling/gpu_precision/README.md#4-影像大小gpu-的優勢要在大圖才出來嗎)：FP32 對 OMP 16 從 22× 增加到 66×，1920×1080 後持平；FP64 一直是 1.3–1.8×。
+3. **FP64 為什麼慢。** 用 [峰值測試](../../profiling/peak_flops/README.md) 的兩張圖：硬體比例（實測 1/67）和 Nsight 的 FP64 單元使用率（89 %）；另外 `mix_all` 每步只多 6 個 FP64 加法就用掉 26 % 的 FP64 單元（[§5](../../profiling/gpu_precision/README.md#5-gpu-本身的排程)）。
 
 ## 要改哪些檔案
 

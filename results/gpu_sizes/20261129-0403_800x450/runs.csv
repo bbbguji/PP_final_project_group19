@@ -1,0 +1,36 @@
+prog,label,algo,W,H,threads,sched,chunk,unit,tile,time,steps,evals,max_busy,imbalance,overhead,cmd_id,rep,cmd,precision,block,launches
+omp,orig-omp,original,800,450,16,dynamic,10,row,8,10.058308,429504495,1718017980,10.052137,1.1905,0.006172,0,0,omp --threads 16 --unit row --sched dynamic --chunk 10 --label orig-omp,,,
+omp,orig-omp,original,800,450,16,dynamic,10,row,8,10.090336,429504495,1718017980,10.086395,1.1961,0.003942,0,1,omp --threads 16 --unit row --sched dynamic --chunk 10 --label orig-omp,,,
+omp,orig-omp,original,800,450,16,dynamic,10,row,8,10.124593,429504495,1718017980,10.122696,1.1982,0.001896,0,2,omp --threads 16 --unit row --sched dynamic --chunk 10 --label orig-omp,,,
+omp,orig-omp,original,800,450,16,dynamic,10,row,8,10.062638,429504495,1718017980,10.062567,1.1927,0.000070,0,3,omp --threads 16 --unit row --sched dynamic --chunk 10 --label orig-omp,,,
+omp,orig-omp,original,800,450,16,dynamic,10,row,8,10.072942,429504495,1718017980,10.068804,1.1928,0.004138,0,4,omp --threads 16 --unit row --sched dynamic --chunk 10 --label orig-omp,,,
+cuda_naive,,original,800,450,,,,,,8.161356,429504495,1718017980,,,,1,0,cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 48,fp64,8x8,10
+cuda_naive,,original,800,450,,,,,,8.158912,429504495,1718017980,,,,1,1,cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 48,fp64,8x8,10
+cuda_naive,,original,800,450,,,,,,8.237532,429504495,1718017980,,,,1,2,cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 48,fp64,8x8,10
+cuda_naive,,original,800,450,,,,,,8.294341,429504495,1718017980,,,,1,3,cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 48,fp64,8x8,10
+cuda_naive,,original,800,450,,,,,,8.130917,429504495,1718017980,,,,1,4,cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 48,fp64,8x8,10
+cuda_naive,,original,800,450,,,,,,5.795272,429504495,1718017980,,,,2,0,cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 0,fp64,8x8,1
+cuda_naive,,original,800,450,,,,,,5.780219,429504495,1718017980,,,,2,1,cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 0,fp64,8x8,1
+cuda_naive,,original,800,450,,,,,,5.826470,429504495,1718017980,,,,2,2,cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 0,fp64,8x8,1
+cuda_naive,,original,800,450,,,,,,5.811079,429504495,1718017980,,,,2,3,cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 0,fp64,8x8,1
+cuda_naive,,original,800,450,,,,,,5.810456,429504495,1718017980,,,,2,4,cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 0,fp64,8x8,1
+cuda_naive,,mix_all,800,450,,,,,,0.527385,429504931,1718019724,,,,3,0,cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 48,fp32,8x8,10
+cuda_naive,,mix_all,800,450,,,,,,0.526247,429504931,1718019724,,,,3,1,cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 48,fp32,8x8,10
+cuda_naive,,mix_all,800,450,,,,,,0.525422,429504931,1718019724,,,,3,2,cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 48,fp32,8x8,10
+cuda_naive,,mix_all,800,450,,,,,,0.528289,429504931,1718019724,,,,3,3,cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 48,fp32,8x8,10
+cuda_naive,,mix_all,800,450,,,,,,0.528439,429504931,1718019724,,,,3,4,cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 48,fp32,8x8,10
+cuda_naive,,mix_all,800,450,,,,,,0.235043,429504931,1718019724,,,,4,0,cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 0,fp32,8x8,1
+cuda_naive,,mix_all,800,450,,,,,,0.232717,429504931,1718019724,,,,4,1,cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 0,fp32,8x8,1
+cuda_naive,,mix_all,800,450,,,,,,0.233181,429504931,1718019724,,,,4,2,cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 0,fp32,8x8,1
+cuda_naive,,mix_all,800,450,,,,,,0.233100,429504931,1718019724,,,,4,3,cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 0,fp32,8x8,1
+cuda_naive,,mix_all,800,450,,,,,,0.232307,429504931,1718019724,,,,4,4,cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 0,fp32,8x8,1
+cuda_naive,,kahan,800,450,,,,,,0.512170,429504879,1718019516,,,,5,0,cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 48,fp32,8x8,10
+cuda_naive,,kahan,800,450,,,,,,0.511302,429504879,1718019516,,,,5,1,cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 48,fp32,8x8,10
+cuda_naive,,kahan,800,450,,,,,,0.511893,429504879,1718019516,,,,5,2,cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 48,fp32,8x8,10
+cuda_naive,,kahan,800,450,,,,,,0.513515,429504879,1718019516,,,,5,3,cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 48,fp32,8x8,10
+cuda_naive,,kahan,800,450,,,,,,0.511717,429504879,1718019516,,,,5,4,cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 48,fp32,8x8,10
+cuda_naive,,kahan,800,450,,,,,,0.220641,429504879,1718019516,,,,6,0,cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 0,fp32,8x8,1
+cuda_naive,,kahan,800,450,,,,,,0.220455,429504879,1718019516,,,,6,1,cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 0,fp32,8x8,1
+cuda_naive,,kahan,800,450,,,,,,0.219303,429504879,1718019516,,,,6,2,cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 0,fp32,8x8,1
+cuda_naive,,kahan,800,450,,,,,,0.219906,429504879,1718019516,,,,6,3,cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 0,fp32,8x8,1
+cuda_naive,,kahan,800,450,,,,,,0.219885,429504879,1718019516,,,,6,4,cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 0,fp32,8x8,1

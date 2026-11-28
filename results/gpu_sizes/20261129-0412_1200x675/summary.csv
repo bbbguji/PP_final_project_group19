@@ -1,0 +1,8 @@
+prog,label,algo,W,H,threads,sched,chunk,unit,tile,time,steps,evals,max_busy,imbalance,overhead,cmd_id,cmd,time_median,time_min,time_max,reps,speedup,precision,block,launches
+omp,orig-omp,original,1200,675,16,dynamic,10,row,8,20.386315,966511161,3866044644,20.386254,1.0687,0.000061,0,omp --threads 16 --unit row --sched dynamic --chunk 10 --label orig-omp,20.386315,20.362283,20.544289,5,10.295,,,
+cuda_naive,,original,1200,675,,,,,,17.169686,966511161,3866044644,,,,1,cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 32,17.475229,17.169686,17.634803,5,12.010,fp64,8x8,22
+cuda_naive,,original,1200,675,,,,,,12.046403,966511161,3866044644,,,,2,cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 0,12.098800,12.013351,12.122257,5,17.348,fp64,8x8,1
+cuda_naive,,mix_all,1200,675,,,,,,1.059084,966511952,3866047808,,,,3,cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 32,1.059551,1.059084,1.060217,5,198.089,fp32,8x8,22
+cuda_naive,,mix_all,1200,675,,,,,,0.397241,966511952,3866047808,,,,4,cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 0,0.396599,0.395915,0.397241,5,529.212,fp32,8x8,1
+cuda_naive,,kahan,1200,675,,,,,,1.017720,966511951,3866047804,,,,5,cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 32,1.016370,1.015257,1.017720,5,206.505,fp32,8x8,22
+cuda_naive,,kahan,1200,675,,,,,,0.373176,966511951,3866047804,,,,6,cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 0,0.373176,0.372884,0.373409,5,562.429,fp32,8x8,1

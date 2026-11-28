@@ -8,6 +8,10 @@
   python eval/plots.py peak     DATA_DIR    fig.png    peak GFLOPS, CPU vs GPU, FP64 vs FP32
                                                        (RESULT lines of bin/flops_gpu, bin/flops_cpu)
   python eval/plots.py pipes    ncu_summary.csv fig.png  Nsight pipe utilization, FP64 vs FP32 kernel
+  python eval/plots.py precision RESULT_DIR fig.png --acc accuracy.csv
+                                                       time and error vs ref8 of each GPU precision
+                                                       (RESULT_DIR = results/gpu_precision/<run>/)
+  python eval/plots.py sizes    results/gpu_sizes fig.png   speedup vs image size (latest run per size)
 """
 import argparse
 import csv
@@ -198,12 +202,112 @@ def pipes(summary_csv, out):
     fig.tight_layout(); fig.savefig(out, dpi=160); print(f"wrote {out}")
 
 
+def _summary(result_dir):
+    return list(csv.DictReader(open(os.path.join(result_dir, "summary.csv"))))
+
+
+def _variant(row):
+    """Short name of a bench.py command, e.g. 'FP32 + kahan' or 'Orig-OMP 16'."""
+    if row["prog"] == "omp":
+        return f"Orig-OMP {row['threads']}"
+    if row["prog"] == "seq":
+        return "B1"
+    name = row["precision"].upper()
+    if row.get("algo", "original") != "original":
+        name += " + " + row["algo"]
+    return name
+
+
+def precision(result_dir, out, acc_csv):
+    """Two panels: GPU time per precision variant, and brightness error vs ref8 (rest / ring)."""
+    rows = _summary(result_dir)
+    acc = list(csv.DictReader(open(acc_csv)))
+    if len(acc) != len(rows):
+        sys.exit("accuracy CSV and summary.csv have a different number of variants")
+    names = [_variant(r) for r in rows]
+    t = [float(r["time_median"]) for r in rows]
+    sp = [float(r["speedup"]) for r in rows]
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.6, 3.9), sharey=True)
+    y = np.arange(len(rows))
+    a1.barh(y, t, height=0.6, color=SERIES[0])
+    for i, (v, x) in enumerate(zip(t, sp)):
+        a1.text(v * 1.08, i, f"{v:.2f} s  ({x:.0f}x B1)", va="center", color=INK2, fontsize=9)
+    a1.set_xscale("log"); a1.set_xlim(0.5, 200)
+    a1.set_xlabel("GPU time, 1200x675 (s, log scale)")
+    a1.set_yticks(y); a1.set_yticklabels(names); a1.invert_yaxis()
+    a1.grid(axis="y", visible=False); a1.set_axisbelow(True)
+    a1.set_title("Time")
+    hgt = 0.36
+    rest = [float(r["rmse_rest"]) for r in acc]
+    ring = [float(r["rmse_ring"]) for r in acc]
+    a2.barh(y - hgt / 2 - 0.01, rest, height=hgt, color=SERIES[0], label="rest of the image")
+    a2.barh(y + hgt / 2 + 0.01, ring, height=hgt, color=SERIES[1], label="ring (<= 3 px from the shadow edge)")
+    for i, r in enumerate(acc):
+        if int(r["mismatch"]):
+            a2.text(ring[i] * 1.3, i + hgt / 2, f"+ {r['mismatch']} px wrong shadow", va="center", color=INK,
+                    fontsize=8)
+    a2.set_xscale("log"); a2.set_xlim(1e-6, 0.3)
+    a2.set_xlabel("brightness RMSE vs ref8 (log scale)")
+    a2.grid(axis="y", visible=False); a2.set_axisbelow(True)
+    a2.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2, fontsize=8, frameon=False)
+    a2.set_title("Error")
+    fig.tight_layout(); fig.savefig(out, dpi=160); print(f"wrote {out}")
+
+
+def sizes(root, out):
+    """Speedup vs B1 and GPU-vs-best-CPU ratio against image size (latest run per size)."""
+    runs = {}
+    for d in sorted(glob.glob(os.path.join(root, "*_*x*"))):
+        size = d.rsplit("_", 1)[1]
+        runs[size] = d                           # sorted by date, so the latest wins
+    sizes_ = sorted(runs, key=lambda s: int(s.split("x")[0]) * int(s.split("x")[1]))
+    mpix = [int(s.split("x")[0]) * int(s.split("x")[1]) / 1e6 for s in sizes_]
+    series = {}
+    for s in sizes_:
+        for r in _summary(runs[s]):
+            name = _variant(r)
+            if r["prog"] == "cuda_naive":
+                name += ", one launch" if r["launches"] == "1" else ", bands"
+            series.setdefault(name, {})[s] = (float(r["time_median"]), float(r["speedup"]))
+    keep = [n for n in series if "mix_all" not in n]           # mix_all ~ kahan; kept in the CSVs
+    cpu = next(n for n in series if n.startswith("Orig-OMP"))
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(9.6, 4.4))
+    styles = {cpu: (MUTED, "-")}
+    k = 0
+    for n in keep:
+        if n == cpu:
+            continue
+        styles[n] = (SERIES[k // 2], "-" if n.endswith("bands") else "--")
+        k += 1
+    for n in keep:
+        col, ls = styles[n]
+        xs = [m for m, s in zip(mpix, sizes_) if s in series[n]]
+        a1.plot(xs, [series[n][s][1] for s in sizes_ if s in series[n]], ls, color=col, marker="o", ms=4, label=n)
+        if n != cpu:
+            a2.plot(xs, [series[cpu][s][0] / series[n][s][0] for s in sizes_ if s in series[n]], ls, color=col,
+                    marker="o", ms=4, label=n)
+    for ax in (a1, a2):
+        ax.set_xscale("log"); ax.set_xlabel("image size (megapixels, log scale)")
+        ax.set_xticks(mpix); ax.set_xticklabels([s.replace("x", "\u00d7") for s in sizes_], rotation=30, fontsize=8)
+        ax.minorticks_off()
+    a1.set_yscale("log"); a1.set_ylabel("speedup vs B1 (log)")
+    a1.set_title("Speedup over the sequential B1")
+    a2.set_yscale("log"); a2.set_ylabel("x faster than Orig-OMP 16 threads (log)")
+    a2.axhline(1, color=AXIS, lw=1)
+    a2.set_title("GPU vs the best CPU version")
+    h, l = a1.get_legend_handles_labels()
+    fig.legend(h, l, loc="lower center", ncol=3, fontsize=8, frameon=False)
+    fig.tight_layout(rect=(0, 0.1, 1, 1)); fig.savefig(out, dpi=160); print(f"wrote {out}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("kind", choices=["costmap", "regions", "scaling", "threads", "peak", "pipes"])
+    ap.add_argument("kind", choices=["costmap", "regions", "scaling", "threads", "peak", "pipes", "precision",
+                                     "sizes"])
     ap.add_argument("input")
     ap.add_argument("output")
     ap.add_argument("--e-cores", default="12-15")
+    ap.add_argument("--acc", help="precision: accuracy CSV from eval/precision_report.py")
     a = ap.parse_args()
     if a.kind == "costmap":
         costmap(a.input, a.output)
@@ -215,6 +319,10 @@ def main():
         peak(a.input, a.output)
     elif a.kind == "pipes":
         pipes(a.input, a.output)
+    elif a.kind == "precision":
+        precision(a.input, a.output, a.acc)
+    elif a.kind == "sizes":
+        sizes(a.input, a.output)
     else:
         threads(a.input, a.output, a.e_cores)
 

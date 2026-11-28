@@ -1,0 +1,29 @@
+reference: B1 160x90, max steps 46614
+
+== cuda_naive: FP64 (must match B1) ==
+  PASS cuda_naive fp64 block=32x1 rows-per-launch=0: mismatch 0 px, RMSE 5.9e-13
+  PASS cuda_naive fp64 block=32x1 rows-per-launch=32: mismatch 0 px, RMSE 5.9e-13
+  PASS cuda_naive fp64 block=32x1 rows-per-launch=7: mismatch 0 px, RMSE 5.9e-13
+  PASS cuda_naive fp64 block=8x8 rows-per-launch=0: mismatch 0 px, RMSE 5.9e-13
+  PASS cuda_naive fp64 block=8x8 rows-per-launch=32: mismatch 0 px, RMSE 5.9e-13
+  PASS cuda_naive fp64 block=8x8 rows-per-launch=7: mismatch 0 px, RMSE 5.9e-13
+  PASS cuda_naive fp64 block=16x2 rows-per-launch=0: mismatch 0 px, RMSE 5.9e-13
+  PASS cuda_naive fp64 block=16x2 rows-per-launch=32: mismatch 0 px, RMSE 5.9e-13
+  PASS cuda_naive fp64 block=16x2 rows-per-launch=7: mismatch 0 px, RMSE 5.9e-13
+
+== cuda_naive: FP64 mixed-precision integrators (must match B1) ==
+  PASS cuda_naive fp64 --algo mix_pos: mismatch 0 px, RMSE 5.9e-13
+  PASS cuda_naive fp64 --algo mix_all: mismatch 0 px, RMSE 5.9e-13
+
+== cuda_naive: FP32 (original: report only; fixed integrators: no ray at max_steps) ==
+  INFO cuda_naive fp32 --algo original: rays at max_steps 4, mismatch 4 px, RMSE 2.2e-03, steps 25432467 vs B1 17341666
+  PASS cuda_naive fp32 --algo mix_pos: rays at max_steps 0, mismatch 0 px, RMSE 8.9e-04, steps 17341856 vs B1 17341666
+  PASS cuda_naive fp32 --algo mix_all: rays at max_steps 0, mismatch 0 px, RMSE 1.1e-03, steps 17341923 vs B1 17341666
+  PASS cuda_naive fp32 --algo kahan: rays at max_steps 0, mismatch 0 px, RMSE 1.1e-03, steps 17341924 vs B1 17341666
+
+== cuda_naive: invalid arguments (must exit 2) ==
+  PASS --block 7x7: exit 2
+  PASS --block 64x32: exit 2
+  PASS --precision fp16: exit 2
+
+GPU TESTS PASSED
