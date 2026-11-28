@@ -40,9 +40,36 @@ def algo_accuracy(W, H):
             for a in ("original", "ref2", "ref4", "ref8")]
 
 
+GPU_VARIANTS = [("fp64", "original"), ("fp32", "original"), ("fp32", "mix_pos"), ("fp32", "mix_all"),
+                ("fp32", "kahan")]
+
+
+def gpu_precision(W, H):
+    """Precision study: FP64, FP32, FP32 + FP64 accumulation (mix_pos, mix_all), FP32 + Kahan."""
+    return [["cuda_naive", "--precision", p, "--algo", al, "--block", "8x8", "--rows-per-launch", "32"]
+            for p, al in GPU_VARIANTS]
+
+
+def band_rows(W):
+    """Rows per launch that keep about 38,400 pixels per launch (= 32 rows at W = 1200)."""
+    return str(max(1, round(38400 / W)))
+
+
+def gpu_sizes(W, H):
+    """Image-size study: best CPU so far (Orig-OMP 16 threads) vs GPU, with and without bands.
+    Pure FP32 is left out (stuck rays); --rows-per-launch 0 needs the TDR delay raised."""
+    cmds = [["omp", "--threads", "16", "--unit", "row", "--sched", "dynamic", "--chunk", "10", "--label", "orig-omp"]]
+    for p, al in (("fp64", "original"), ("fp32", "mix_all"), ("fp32", "kahan")):
+        for rows in (band_rows(W), "0"):
+            cmds.append(["cuda_naive", "--precision", p, "--algo", al, "--block", "8x8", "--rows-per-launch", rows])
+    return cmds
+
+
 PLANS = {
     "baseline_cpu": baseline_cpu,
     "omp_sweep": omp_sweep,
     "gpu_naive": gpu_naive,
     "algo_accuracy": algo_accuracy,
+    "gpu_precision": gpu_precision,
+    "gpu_sizes": gpu_sizes,
 }

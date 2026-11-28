@@ -125,6 +125,8 @@ def main():
     ap.add_argument("--seq-cpu", type=int, default=0,
                     help="logical CPU that B1 is pinned to (default 0, a P-core on the i5-12600K; -1 = not pinned)")
     ap.add_argument("--seq-reps", type=int, default=None, help="timed B1 runs (default: same as --reps)")
+    ap.add_argument("--seq-warmup", type=int, default=1,
+                    help="untimed B1 warm-up runs (default 1; 0 for very long runs such as 3840x2160)")
     a = ap.parse_args()
 
     if a.list or not a.plan:
@@ -153,7 +155,8 @@ def main():
             sys.exit(f"--seq-cpu {cpu}: this machine has only {os.cpu_count()} logical CPUs")
         n = a.seq_reps if a.seq_reps is not None else a.reps
         seq = [exe("seq")] + size
-        run(seq, cpu)  # warm-up
+        for _ in range(a.seq_warmup):
+            run(seq, cpu)  # warm-up
         seq_times = []
         for rep in range(n):
             r = run(seq + (["--out", ref_bin] if rep == n - 1 else []), cpu)
@@ -164,7 +167,7 @@ def main():
               f"(min {min(seq_times):.3f}, max {max(seq_times):.3f}), steps {r['steps']}")
         if max(seq_times) > 1.1 * min(seq_times):
             print("WARNING: B1 times differ by more than 10 %; check that nothing else is running")
-        meta.update(t_seq=t_seq, t_seq_runs=seq_times, seq_cpu=cpu)
+        meta.update(t_seq=t_seq, t_seq_runs=seq_times, seq_cpu=cpu, seq_warmup=a.seq_warmup)
 
     runs, summary = [], []
     for i, cmd in enumerate(PLANS[a.plan](a.w, a.h)):

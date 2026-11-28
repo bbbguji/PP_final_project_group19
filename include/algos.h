@@ -8,6 +8,7 @@
 
 #include <string>
 
+#include "integrators/mixed_rk4.h"
 #include "integrators/original_rk4.h"
 #include "trace.h"
 // #include "integrators/your_new_method.h"
@@ -28,7 +29,10 @@ struct AlgoTag {
     X("original", OriginalRK4)      \
     X("ref2", RefRK4x2)             \
     X("ref4", RefRK4x4)             \
-    X("ref8", RefRK4x8)
+    X("ref8", RefRK4x8)             \
+    X("mix_pos", MixPosRK4)         \
+    X("mix_all", MixAllRK4)         \
+    X("kahan", KahanRK4)
 
 // Calls f(AlgoTag<Integrator>{}) for the integrator named `name`; returns false if unknown.
 template <class F>

@@ -8,7 +8,11 @@ those rays fly straight at the pole and are the ones that get stuck in FP32.
 
   * FP64 MUST pass: same shadow/sky decision as B1 on every pixel and brightness RMSE <= 1e-9,
     for several block shapes and band sizes (including a band size that does not divide H).
-  * FP32 is REPORTED only (known issue: rays stuck at max_steps near the pole).
+  * FP64 with the mixed-precision integrators (mix_pos, mix_all) must also match B1: with
+    Real = double they are the original algorithm.
+  * FP32 with the original integrator is REPORTED only (known issue: rays stuck at max_steps).
+  * FP32 with the fixed integrators (FIXED_FP32) MUST have no ray at max_steps; their
+    mismatch / RMSE against B1 are reported (FP32 differs from FP64 near the shadow edge).
   * invalid arguments must be rejected (exit code 2).
 
 To test a new kernel, add its executable name to KERNELS.
@@ -29,6 +33,8 @@ TMP = os.path.join("results", "_gpu_test")
 KERNELS = ["cuda_naive"]                                  # executables in bin/ to test
 BLOCKS = ["32x1", "8x8", "16x2"]
 BANDS = ["0", "32", "7"]                                  # rows per launch; 0 = whole image
+FP64_EXACT_ALGOS = ["mix_pos", "mix_all"]                 # identical to original when Real = double
+FIXED_FP32 = ["mix_pos", "mix_all", "kahan"]              # must not leave rays at max_steps
 FP64_MAX_MISMATCH, FP64_MAX_RMSE = 0, 1e-9
 MAX_STEPS = 2000000
 
@@ -80,19 +86,41 @@ def main():
                 if not ok:
                     failures.append(f"{name}: mismatch {m['mismatch']} px, RMSE {m['rmse']:.3e}")
 
-        print(f"\n== {k}: FP32 (report only) ==")
-        out_path = os.path.join(TMP, f"{k}_fp32.bin")
-        rc, out = run([prog] + size + ["--precision", "fp32", "--block", "8x8",
-                                       "--rows-per-launch", "32", "--out", out_path])
-        if rc != 0:
-            failures.append(f"{k} fp32: exit {rc}\n{out.strip()}")
-            print(f"  FAIL {k} fp32: exit {rc}")
-        else:
+        print(f"\n== {k}: FP64 mixed-precision integrators (must match B1) ==")
+        for al in FP64_EXACT_ALGOS:
+            name = f"{k} fp64 --algo {al}"
+            out_path = os.path.join(TMP, f"{k}_fp64_{al}.bin")
+            rc, out = run([prog] + size + ["--precision", "fp64", "--algo", al, "--block", "8x8",
+                                           "--rows-per-launch", "32", "--out", out_path])
+            if rc != 0:
+                failures.append(f"{name}: exit {rc}\n{out.strip()}")
+                print(f"  FAIL {name}: exit {rc}")
+                continue
+            m = tol_metrics(ref, load(os.path.join(ROOT, out_path)))
+            ok = m["mismatch"] <= FP64_MAX_MISMATCH and m["rmse"] <= FP64_MAX_RMSE
+            print(f"  {'PASS' if ok else 'FAIL'} {name}: mismatch {m['mismatch']} px, RMSE {m['rmse']:.1e}")
+            if not ok:
+                failures.append(f"{name}: mismatch {m['mismatch']} px, RMSE {m['rmse']:.3e}")
+
+        print(f"\n== {k}: FP32 (original: report only; fixed integrators: no ray at max_steps) ==")
+        for al in ["original"] + FIXED_FP32:
+            name = f"{k} fp32 --algo {al}"
+            out_path = os.path.join(TMP, f"{k}_fp32_{al}.bin")
+            rc, out = run([prog] + size + ["--precision", "fp32", "--algo", al, "--block", "8x8",
+                                           "--rows-per-launch", "32", "--out", out_path])
+            if rc != 0:
+                failures.append(f"{name}: exit {rc}\n{out.strip()}")
+                print(f"  FAIL {name}: exit {rc}")
+                continue
             t = load(os.path.join(ROOT, out_path))
             m = tol_metrics(ref, t)
             stuck = int((t["steps"] >= MAX_STEPS).sum())
-            print(f"  INFO {k} fp32: mismatch {m['mismatch']} px, RMSE {m['rmse']:.1e}, "
-                  f"rays at max_steps {stuck}, steps {m['steps']} vs B1 {int(ref['steps'].sum())}")
+            ok = al == "original" or stuck == 0
+            tag = "INFO" if al == "original" else ("PASS" if ok else "FAIL")
+            print(f"  {tag} {name}: rays at max_steps {stuck}, mismatch {m['mismatch']} px, "
+                  f"RMSE {m['rmse']:.1e}, steps {m['steps']} vs B1 {int(ref['steps'].sum())}")
+            if not ok:
+                failures.append(f"{name}: {stuck} rays at max_steps")
 
         print(f"\n== {k}: invalid arguments (must exit 2) ==")
         for bad in (["--block", "7x7"], ["--block", "64x32"], ["--precision", "fp16"]):
