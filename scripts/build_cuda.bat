@@ -43,6 +43,11 @@ if !RC!==0 (
     nvcc %NVFLAGS% -DKERR_NO_DIAG src\cuda\naive.cu -o bin\cuda_naive_nodiag.exe || set RC=1
 )
 
+if !RC!==0 (
+    echo [build_cuda] bin\flops_gpu.exe
+    nvcc %NVFLAGS% src\micro\flops_gpu.cu -o bin\flops_gpu.exe || set RC=1
+)
+
 del /q bin\*.exp bin\*.lib 2>nul
 popd
 subst %DRV% /d

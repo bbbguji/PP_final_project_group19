@@ -5,7 +5,7 @@
 用 CUDA 平行化光線追蹤，研究兩件事：
 
 1. **SIMT 分歧**：步數差很多的光線放在同一個 warp 會互相等待。
-2. **浮點精度**：RTX 4060 的 FP64 只有 FP32 速度的 1/64。
+2. **浮點精度**：RTX 4060 的 FP64 只有 FP32 速度的 1/64（實測 1/67，而且低於 CPU 自己的 FP64 峰值，見 [峰值測試](../../profiling/peak_flops/README.md)）。
 
 ## 現在的狀況（baseline 數字，1200×675）
 
@@ -14,18 +14,26 @@
 | naive kernel FP64（block 8×8） | **17.5 s = 11.7×**，只比 16 執行緒 CPU 快 17 % | [baseline gpu.md](../../profiling/baseline/gpu.md) |
 | naive kernel FP32（block 8×8） | **19.0 s，比 FP64 還慢** | 同上 |
 | FP64 的瓶頸 | FP64 運算單元使用率 89 %；SIMT 效率 94.5 % 不是問題 | [baseline gpu.md](../../profiling/baseline/gpu.md#nsight-compute瓶頸在哪) |
+| 硬體上限 | GPU FP64 219 GFLOPS、FP32 14,648；CPU 純量（我們的程式）16 執行緒 99。所以只用 FP64，GPU 最多比 CPU 快約 2.2 倍 | [峰值測試](../../profiling/peak_flops/README.md) |
 | FP32 在一般區段 | **比 FP64 快 19 倍**（46.5 ms 對 890 ms） | 同上 |
 | FP32 為什麼整體反而慢 | 33 條朝極軸的光線卡到 200 萬步上限（原因：θ 在極軸附近凍結，見 [診斷](../../profiling/gpu_fp32_stuck/README.md)），同一段的 GPU 實際使用率只剩 6 % | [baseline gpu.md](../../profiling/baseline/gpu.md#fp32-為什麼反而比較慢) |
 | FP32 準確度 | 33 px 陰影判定錯（數量和卡住的光線相同）；276 px 亮度誤差 > 1 % | 同上 |
 
-## 優先順序
+## 研究計畫（依序做）
 
-| # | 工作 | 預期 |
+| # | 工作 | 產出 |
 | --- | --- | --- |
-| 1 | **修好 FP32 卡住的光線**：讓 θ 的累加不被四捨五入吃掉。候選：位置用 FP64 累加、Kahan 補償累加、θ 改存離極軸的距離（[比較表](../../profiling/gpu_fp32_stuck/README.md#4-修法的方向下一步要比較的)） | FP32 速度可以完全發揮，粗估 **100× 以上** |
-| 2 | **確認 FP32 / 混合精度的準確度**：和 ref8 比（見 [measuring.md](../measuring.md)）。排除卡住的光線後，FP32 的亮度 RMSE 仍是 FP64 的 40 倍 | 決定能不能用 |
-| 3 | **persistent threads + 工作佇列**：每個執行緒做完一條光線就去領下一條 | 處理剩下的長尾；FP64 下最多省約 5 % |
-| 4 | 比較 block 形狀、每個執行緒的暫存器數 | 次要 |
+| 0 | ✅ **硬體上限**：CPU / GPU 的 FP32、FP64 峰值微測試 | [峰值測試](../../profiling/peak_flops/README.md) |
+| 1 | **混合精度**：導數用 FP32，位置的累加用 FP64，寫成新的積分器，修好 FP32 卡住的光線（[修法比較](../../profiling/gpu_fp32_stuck/README.md#4-修法的方向下一步要比較的)） | 新積分器 + `gpu-test` 通過 |
+| 2 | **精度比較**：純 FP64、純 FP32、混合精度，比較時間和對 ref8 的誤差（陰影判定、亮度 RMSE） | 時間 × 誤差的比較表 |
+| 3 | **大圖**：400×225、800×450、1200×675、1920×1080、3840×2160，每種都跑 B1、CPU 最強版本、GPU 各精度，以及 ref8；另外比較分段 / 不分段 launch | 時間、加速比對像素數的圖 |
+| 4 | **GPU 排程優化**：persistent threads + 工作佇列，套用在第 2 步最好的精度上 | 和 naive 比的時間、SIMT 效率 |
+
+### 報告裡必須說明的三件事
+
+1. **跟哪個 CPU 比、GPU 有沒有做排程優化。** 目前最強的 CPU 是 Orig-OMP 16 執行緒（20.5 s）；最後要換成 CPU 組最好的版本。naive kernel 完全沒有排程優化（一個執行緒固定一個像素）。CPU 全部是 FP64，所以 GPU 的 FP32 數字一定要附上對 ref8 的誤差。
+2. **圖更大時 GPU 的優勢會不會出來。** 用第 3 步的數據回答；注意每次 launch 的像素數也會影響 GPU 吃不吃得滿。
+3. **FP64 為什麼慢。** 用 [峰值測試](../../profiling/peak_flops/README.md) 的兩張圖：硬體比例（實測 1/67）和 Nsight 的 FP64 單元使用率（89 %）。
 
 ## 要改哪些檔案
 
@@ -88,7 +96,21 @@ python eval/simt.py results/_g/a.bin --block 8x8                          # SIMT
 
 - **用 `--rows-per-launch 32` 把影像切成多次 launch**（1200×675 = 22 次）。每次都遠低於 2 秒。
 - 每次 launch 之間不搬資料，額外成本只有每次幾微秒，可以忽略。
-- **不改登錄檔的 `TdrDelay`**：改了要重開機，換一台電腦就不同，結果難以重現。
+- **預設不依賴登錄檔的 `TdrDelay`**：組員在自己的電腦上跑，不用改系統設定也能用。
+
+**例外：實驗機為了「不分段」的對照實驗，把 TDR 的時限延長到 600 秒。** 這樣可以一次 launch 跑完整張圖，量出分段造成的結尾等待有多少。`bench.py` 會把當時的 `TdrDelay` 記在 `meta.json`，所以看得出每份結果是在哪種設定下量的。
+
+設定方法（系統管理員權限的 PowerShell，改完要重開機）：
+
+```powershell
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" /v TdrDelay /t REG_DWORD /d 600 /f
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" /v TdrDdiDelay /t REG_DWORD /d 600 /f
+# 改回預設：把兩個值刪掉
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" /v TdrDelay /f
+reg delete "HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers" /v TdrDdiDelay /f
+```
+
+用 600 秒而不是完全關閉（`TdrLevel = 0`）：真的當掉時，10 分鐘後還是會自動恢復，不必強制關機。
 
 補充：RTX 40 系列支援 compute preemption（Windows 可以先暫停 kernel 去畫畫面），實測跑好幾秒的 launch 也沒被中止。但這不保證，而且會干擾計時，所以還是分段。
 

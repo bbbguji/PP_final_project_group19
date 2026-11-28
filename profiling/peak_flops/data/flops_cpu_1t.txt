@@ -1,0 +1,4 @@
+RESULT prog=flops_cpu mode=avx2_fma precision=fp64 threads=1 gflops=77.4 gflops_min=75.0 gflops_max=77.4 reps=5
+RESULT prog=flops_cpu mode=avx2_fma precision=fp32 threads=1 gflops=152.4 gflops_min=152.4 gflops_max=154.8 reps=5
+RESULT prog=flops_cpu mode=scalar precision=fp64 threads=1 gflops=9.8 gflops_min=9.8 gflops_max=9.9 reps=5
+RESULT prog=flops_cpu mode=scalar precision=fp32 threads=1 gflops=9.9 gflops_min=9.8 gflops_max=10.0 reps=5

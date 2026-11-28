@@ -58,6 +58,9 @@ def machine_meta():
     if os.name == "nt":
         meta["cpu"] = sh(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_Processor).Name"])
         meta["power_plan"] = sh(["powercfg", "/getactivescheme"])
+        # GPU watchdog: empty = Windows default (2 s); the lab machine uses 600 for the no-band runs
+        tdr = sh(["reg", "query", r"HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "/v", "TdrDelay"])
+        meta["tdr_delay_s"] = int(tdr.split()[-1], 16) if "0x" in tdr else None
     else:
         meta["cpu"] = sh("grep -m1 'model name' /proc/cpuinfo | cut -d: -f2")
     meta["gpu"] = sh(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"])

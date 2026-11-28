@@ -66,6 +66,11 @@ gprof: | bin
 	$(CXX) -O2 -fno-inline -pg -no-pie -ffp-contract=off -std=c++17 $(INC) src/seq.cpp -o bin/seq_gprof$(EXE)
 	cd bin && ./seq_gprof$(EXE) --w $(PW) --h $(PH) > /dev/null && gprof -b -p seq_gprof$(EXE) gmon.out | head -20
 
+# Peak-FLOPS micro-benchmark (CPU).  -fno-tree-vectorize keeps the "scalar" mode scalar
+# (the AVX2 mode uses intrinsics and is not affected); -ffp-contract=off keeps mul + add apart.
+bin/flops_cpu$(EXE): src/micro/flops_cpu.cpp | bin
+	$(CXX) -O3 -march=native -ffp-contract=off -fno-tree-vectorize -std=c++17 -Wall -fopenmp $< -o $@
+
 clean:
 	rm -f bin/*
 

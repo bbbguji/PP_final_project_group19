@@ -1,0 +1,4 @@
+GPU NVIDIA GeForce RTX 4060, CC 8.9, 24 SMs, reported clock 2505 MHz
+RESULT prog=flops_gpu precision=fp32 gflops=14648.3 gflops_min=14493.9 gflops_max=14794.7 fma_per_clock_per_sm=121.83 clock_mhz=2505 sms=24 iter=65536 reps=5
+RESULT prog=flops_gpu precision=fp64 gflops=219.2 gflops_min=201.3 gflops_max=221.2 fma_per_clock_per_sm=1.82 clock_mhz=2505 sms=24 iter=2048 reps=5
+RESULT prog=flops_gpu precision=ratio fp32_over_fp64=66.8
