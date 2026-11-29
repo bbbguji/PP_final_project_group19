@@ -218,35 +218,3 @@ python RTKerrPlot.py --input results/v3_tol6/profile/RToutput.dat --output resul
 
 也可用 `python -m pip install numpy pandas matplotlib` 安裝所需套件。無圖形介面的環境可在繪圖命令前設定 `MPLBACKEND=Agg`。繪圖程式預設讀取 `RToutput.dat`（原始 Python 腳本讀 `shadow_fixed.dat`，已修正）。必須使用完整影像 `--stride 1` 的 DAT，抽樣資料不可繪製為完整影像。
 
-## 10. Git 管理
-
-本資料夾的 `.gitignore` 只針對自己的實驗環境。忽略 `bin/`、`results/`、Python 虛擬環境與暫存產物，不會修改團隊根目錄的忽略規則。所有原始統計仍保留在本機，不會因為 Git Ignore 而刪除。
-
-在 `numerical_methods/` 中：
-
-```bash
-git status --short
-git check-ignore -v bin/v0 results/v0/profile/ray_stats.csv
-git add .
-git diff --cached --stat
-git commit -m "Document numerical methods experiments"
-git push
-```
-
-若想分享選定的實驗數據或圖片，建議複製到未被忽略的 `report_assets/` 再提交，或確認後使用 `git add -f` 指定單一檔案。不要將整個 `results/` 強制加入。`.gitignore` 對已被追蹤或已加入暫存區的檔案不會自動取消追蹤；先用 `git status` 確認，再視需要使用 `git restore --staged <path>`（只取消暫存）或 `git rm --cached <path>`（停止追蹤但保留本機檔案）。
-
-## 11. 設計決策與研究限制
-
-- V0～V3 保留原始 RHS；所有版本保留原本初始化、Shader、捕獲／逃逸門檻與 OpenMP `schedule(dynamic, 10)`。Performance Build 仍有基本狀態及有限數值檢查和逐 Ray 輸出緩衝區，原始程式則沒有這些新增檢查。
-- V4 將八維動態 State（64 bytes）精簡為五維 `(r,theta,phi,pr,ptheta)`（40 bytes），另外保存 `pt,pphi` 兩個 Ray Constants（16 bytes），不是每個 RK Stage 的 State 分量。移除 `dt/dlambda` 計算。V4 在計時 Ray Loop 外選擇積分策略。
-- V2～V3 仍積分 `t`，但步長控制與 V4 使用同一五維正規化 RMS Error，不納入 `t`，以隔離 State 精簡的效益。
-- 尚未實作終止事件的精確定位（Event Localization）。不同步長可能跨過逃逸半徑不同距離，Brightness MAE 也會包含此差異。
-- 此實驗比較的是相對 V0 的輸出一致性，不代表真實測地線誤差。`rtol` 與 `atol` 只是步長控制參數。
-- 本版已在 GCC 14.2 進行基本 ODE 與 Ray 抽樣驗證，尚未在使用者的 WSL GCC 13.3 完成完整影像正式測速。先執行 `make test` 和快速測試。
-- 團隊 `docs/roles/algo.md` 的整合規範及 ref8 驗證是後續獨立工作，這份獨立實驗尚未完成該整合。
-
-## 12. 來源與授權
-
-- 原始 C++ 與繪圖程式：團隊提供的 `baseline/`；MIT 授權見 `LICENSE`。
-- Dormand–Prince 5(4) 係數依 SciPy 1.17.0 的 `scipy.integrate._ivp.rk` 核對。見 `LICENSE_SCIPY.txt`。
-- 研究規劃與最終統計表：`FinalNumericalMethods.md`。
