@@ -20,9 +20,11 @@ def baseline_cpu(W, H):
 
 def omp_sweep(W, H):
     """Work unit x schedule x chunk x threads (CPU-scheduling member, starting point)."""
-    units = [("row", "static", 0), ("row", "static", 1), ("row", "dynamic", 10), ("row", "dynamic", 1),
-             ("row", "guided", 1), ("pixel", "dynamic", 1), ("pixel", "dynamic", 16), ("pixel", "dynamic", 64),
-             ("tile", "dynamic", 1)]
+    units = [("row", "static", 0), ("row", "static", 1), ("row", "static", 2), ("row", "static", 4), ("row", "static", 8),
+             ("row", "dynamic", 0),("row", "dynamic", 1), ("row", "dynamic", 2), ("row", "dynamic", 4), ("row", "dynamic", 8),
+             ("row", "guided", 1), ("row", "guided", 4), 
+             ("pixel", "dynamic", 1), ("pixel", "dynamic", 2), ("pixel", "dynamic", 4), ("pixel", "dynamic", 16), ("pixel", "dynamic", 64),
+             ("tile", "dynamic", 1), ("tile", "dynamic", 2)]
     return [["omp", "--threads", str(t), "--unit", u, "--sched", s, "--chunk", str(c)]
             for t in THREADS for (u, s, c) in units]
 

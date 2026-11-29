@@ -22,4 +22,6 @@ results/_*.txt
 __pycache__/
 .vs/
 .vscode/
+.venv/
+*.pyc
 *.swp
