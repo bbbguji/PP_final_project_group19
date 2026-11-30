@@ -1,0 +1,4 @@
+prog,label,algo,W,H,threads,p_cores,e_cores,sched,chunk,unit,tile,time,steps,evals,max_busy,imbalance,overhead,cmd_id,cmd,time_median,time_min,time_max,reps,speedup
+omp,,original,400,225,6,6,0,dynamic,0,row,8,4.959379,107433620,429734480,4.959158,1.0101,0.000221,0,omp --threads 6 --p-cores 6 --e-cores 0 --unit row --sched dynamic --chunk 0,4.903378,4.781269,4.959379,3,5.456
+omp,,original,400,225,12,12,0,dynamic,0,row,8,4.032432,107433620,429734480,4.032294,1.0224,0.000139,1,omp --threads 12 --p-cores 12 --e-cores 0 --unit row --sched dynamic --chunk 0,3.866068,3.808968,4.032432,3,6.920
+omp,,original,400,225,8,8,0,dynamic,0,row,8,4.738389,107433620,429734480,4.738292,1.0100,0.000097,2,omp --threads 8 --p-cores 8 --e-cores 0 --unit row --sched dynamic --chunk 0,4.738389,4.527540,4.797067,3,5.646

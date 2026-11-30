@@ -24,6 +24,48 @@ static int current_cpu() { return sched_getcpu(); }
 #include "common.h"
 #include "trace.h"
 
+// i5-12600K: select distinct physical P-cores before HT siblings.
+static bool set_core_affinity(const kcommon::Args& args) {
+    if(args.p_cores == 0 && args.e_cores == 0) return true;
+    const int p_ids[] = {0, 2, 4, 6, 8, 10, 1, 3, 5, 7, 9, 11};
+#ifdef _WIN32
+    DWORD_PTR mask = 0;
+    for (int i = 0; i < args.p_cores; ++i)
+        mask |= DWORD_PTR(1) << p_ids[i];
+    for (int i = 0; i < args.e_cores; ++i)
+        mask |= DWORD_PTR(1) << (12 + i);
+    if (!SetProcessAffinityMask(GetCurrentProcess(), mask)) {
+        std::fprintf(stderr, "SetProcessAffinityMask failed: %lu\n",
+                     (unsigned long)GetLastError());
+        return false;
+    }
+    return true;
+#else
+    // Linux: affinity is per-thread; new workers inherit the caller's mask.
+    cpu_set_t mask;
+    CPU_ZERO(&mask);
+    for (int i = 0; i < args.p_cores; ++i)
+        CPU_SET(p_ids[i], &mask);
+    for (int i = 0; i < args.e_cores; ++i)
+        CPU_SET(12 + i, &mask);
+    if (sched_setaffinity(0, sizeof(mask), &mask) != 0) {
+        std::perror("sched_setaffinity");
+        return false;
+    }
+    // Linux may silently intersect the requested mask with cpuset limits.
+    cpu_set_t actual;
+    if (sched_getaffinity(0, sizeof(actual), &actual) != 0) {
+        std::perror("sched_getaffinity");
+        return false;
+    }
+    if (!CPU_EQUAL(&mask, &actual)) {
+        std::fprintf(stderr, "requested CPUs are not all available\n");
+        return false;
+    }
+    return true;
+#endif
+}
+
 struct alignas(64) ThreadStat {   // aligned: no false sharing between threads
     double busy = 0.0;       // seconds spent inside work items
     double first = 1e300;    // start of its first item (s, relative to region start)
@@ -36,6 +78,11 @@ struct alignas(64) ThreadStat {   // aligned: no false sharing between threads
 int main(int argc, char** argv) {
     kcommon::Args args = kcommon::parse_args(argc, argv);
     const int W = args.W, H = args.H;
+    if (args.p_cores < 0 || args.p_cores > 12 || args.e_cores < 0 || args.e_cores > 4 ) {
+        std::fprintf(stderr,"invalid core allocation: P=0..12, E=0..4\n"); return 2;}
+    if (!set_core_affinity(args)) return 3;
+
+    omp_set_dynamic(0);
     if (args.threads > 0) omp_set_num_threads(args.threads);
 
     omp_sched_t kind = omp_sched_dynamic;
@@ -45,7 +92,7 @@ int main(int argc, char** argv) {
     omp_set_schedule(kind, args.chunk);   // chunk <= 0 -> implementation default
 
     const int T = args.tile;
-    const int tiles_x = (W + T - 1) / T, tiles_y = (H + T - 1) / T;
+    const int tiles_x = (W + T - 1) / T , tiles_y = (H + T - 1) / T;
     int unit;  // 0 row, 1 pixel, 2 tile
     long long n_items;
     if (args.unit == "row")        { unit = 0; n_items = H; }
@@ -105,9 +152,9 @@ int main(int argc, char** argv) {
     double makespan = t1 - t0;
     auto Tt = kcommon::totals(px);
 
-    std::printf("RESULT prog=omp label=%s algo=%s W=%d H=%d threads=%d sched=%s chunk=%d unit=%s tile=%d "
+    std::printf("RESULT prog=omp label=%s algo=%s W=%d H=%d threads=%d p_cores=%d e_cores=%d sched=%s chunk=%d unit=%s tile=%d "
                 "time=%.6f steps=%lld evals=%lld max_busy=%.6f imbalance=%.4f overhead=%.6f\n",
-                args.label.c_str(), args.algo.c_str(), W, H, nthreads, args.sched.c_str(), args.chunk,
+                args.label.c_str(), args.algo.c_str(), W, H, nthreads, args.p_cores, args.e_cores, args.sched.c_str(), args.chunk,
                 args.unit.c_str(), T, makespan, Tt.steps, Tt.evals, max_busy, imbalance, makespan - max_busy);
 
     if (!args.thread_csv.empty()) {

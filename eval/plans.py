@@ -19,14 +19,77 @@ def baseline_cpu(W, H):
 
 
 def omp_sweep(W, H):
-    """Work unit x schedule x chunk x threads (CPU-scheduling member, starting point)."""
-    units = [("row", "static", 0), ("row", "static", 1), ("row", "static", 2), ("row", "static", 4), ("row", "static", 8),
-             ("row", "dynamic", 0),("row", "dynamic", 1), ("row", "dynamic", 2), ("row", "dynamic", 4), ("row", "dynamic", 8),
-             ("row", "guided", 1), ("row", "guided", 4), 
-             ("pixel", "dynamic", 1), ("pixel", "dynamic", 2), ("pixel", "dynamic", 4), ("pixel", "dynamic", 16), ("pixel", "dynamic", 64),
-             ("tile", "dynamic", 1), ("tile", "dynamic", 2)]
-    return [["omp", "--threads", str(t), "--unit", u, "--sched", s, "--chunk", str(c)]
-            for t in THREADS for (u, s, c) in units]
+    """Work unit x schedule x chunk x tile size x threads."""
+
+    row = {
+        "static":  [0, 1, 2, 4, 8, 16],
+        "dynamic": [0, 1, 2, 4, 8, 16],
+        "guided":  [1, 2, 4],
+    }
+
+    pixel = {
+        "static":  [1, 2, 4, 8, 16, 64],
+        "dynamic": [1, 2, 4, 8, 16, 64],
+        "guided":  [1, 4, 16, 64],
+    }
+
+    tile = {
+        "static":  [1, 2, 4, 8],
+        "dynamic": [1, 2, 4, 8],
+        "guided":  [1, 2, 4, 8],
+    }
+
+
+    cmds = []
+
+    for t in THREADS:
+        # Row and pixel
+        for u, schedules in [("row", row), ("pixel", pixel)]:
+            for s, chunks in schedules.items():
+                for c in chunks:
+                    cmds.append([
+                        "omp",
+                        "--threads", str(t),
+                        "--unit", u,
+                        "--sched", s,
+                        "--chunk", str(c),
+                    ])
+
+        # Tile
+        for u, schedules in [("tile", tile)]:
+            for s, chunks in schedules.items():
+                for c in chunks:
+                    cmds.append([
+                        "omp",
+                        "--threads", str(t),
+                        "--unit", "tile",
+                        "--sched", s,
+                        "--tile", str(c),
+                    ])
+
+    return cmds
+
+def core_speed(W, H):
+    """P-core x E-core."""
+    cores = [
+        (1, 0), # 1 p-core
+        (12, 0), # all p-core
+
+        (0, 1), # 1 e-core
+        (0, 4), # all e-core
+
+        (12, 4) # all core
+    ]
+    # cores = [
+    #         (6, 0), # 1 p-core
+    #         (12, 0), # all p-core
+    
+    #         (8, 0)
+    # ]
+
+    return [["omp", "--threads", str(p+e), "--p-cores", str(p), "--e-cores", str(e), "--unit", "row", "--sched", "dynamic", "--chunk", "0"]
+        for (p, e) in cores]
+        
 
 
 def gpu_naive(W, H):
@@ -45,6 +108,7 @@ def algo_accuracy(W, H):
 PLANS = {
     "baseline_cpu": baseline_cpu,
     "omp_sweep": omp_sweep,
+    "core_speed": core_speed, 
     "gpu_naive": gpu_naive,
     "algo_accuracy": algo_accuracy,
 }

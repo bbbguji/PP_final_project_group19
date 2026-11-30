@@ -67,6 +67,27 @@ def machine_meta():
     meta["git_dirty"] = bool(sh(["git", "status", "--porcelain", "--untracked-files=no"]))
     return meta
 
+def config_name(prog, args):
+    parts = [prog]
+
+    fields = [
+        ("--threads", "t"),
+        ("--unit", ""),
+        ("--sched", ""),
+        ("--chunk", "c"),
+        ("--tile", "tile"),
+        ("--p-cores", "p"),
+        ("--e-cores", "e"),
+        ("--algo", ""),
+    ]
+
+    for flag, prefix in fields:
+        if flag in args:
+            value = args[args.index(flag) + 1]
+            parts.append(prefix + value)
+
+    return "_".join(parts)
+
 
 def run(cmd):
     p = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
@@ -96,6 +117,7 @@ def main():
     ap.add_argument("--save-bin", action="store_true", help="keep each command's output .bin")
     ap.add_argument("--check", action="store_true", help="correctness check (implies writing .bin)")
     ap.add_argument("--no-seq", action="store_true", help="do not measure B1")
+    ap.add_argument("--thread-csv", action="store_true", help="save per-thread statistics for OpenMP runs")
     a = ap.parse_args()
 
     if a.list or not a.plan:
@@ -127,16 +149,34 @@ def main():
     runs, summary = [], []
     for i, cmd in enumerate(PLANS[a.plan](a.w, a.h)):
         prog, args = cmd[0], cmd[1:]
+        name = config_name(prog, args)
         base = [exe(prog)] + size + args
         run(base)  # warm-up
         times, last = [], None
         for rep in range(a.reps):
             extra = ["--out", os.path.join(outdir, f"cmd{i:02d}.bin")] if (keep_bin and rep == a.reps - 1) else []
+            if a.thread_csv and prog == "omp": extra += ["--thread-csv", os.path.join(outdir, f"{name}_rep{rep}_threads.csv")]
             last = run(base + extra)
             last.update(cmd_id=i, rep=rep, cmd=" ".join([prog] + args))
             runs.append(dict(last))
             times.append(float(last["time"]))
         med = statistics.median(times)
+        if a.thread_csv and prog == "omp":
+                median_rep = min(range(a.reps),
+                     key=lambda r: abs(times[r] - med))
+
+                for rep in range(a.reps):
+                    path = os.path.join(
+                        ROOT, outdir, f"{name}_rep{rep}_threads.csv"
+                    )
+
+                    if rep == median_rep:
+                        os.replace(
+                            path,
+                            os.path.join(ROOT, outdir, f"{name}_threads.csv")
+                        )
+                    else:
+                        os.remove(path)
         row = dict(last)
         row.pop("rep", None)
         row.update(time_median=f"{med:.6f}", time_min=f"{min(times):.6f}", time_max=f"{max(times):.6f}",

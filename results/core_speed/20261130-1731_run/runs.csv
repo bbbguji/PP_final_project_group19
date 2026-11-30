@@ -1,0 +1,10 @@
+prog,label,algo,W,H,threads,p_cores,e_cores,sched,chunk,unit,tile,time,steps,evals,max_busy,imbalance,overhead,cmd_id,rep,cmd
+omp,,original,400,225,6,6,0,dynamic,0,row,8,4.781269,107433620,429734480,4.781034,1.0119,0.000235,0,0,omp --threads 6 --p-cores 6 --e-cores 0 --unit row --sched dynamic --chunk 0
+omp,,original,400,225,6,6,0,dynamic,0,row,8,4.903378,107433620,429734480,4.903198,1.0100,0.000179,0,1,omp --threads 6 --p-cores 6 --e-cores 0 --unit row --sched dynamic --chunk 0
+omp,,original,400,225,6,6,0,dynamic,0,row,8,4.959379,107433620,429734480,4.959158,1.0101,0.000221,0,2,omp --threads 6 --p-cores 6 --e-cores 0 --unit row --sched dynamic --chunk 0
+omp,,original,400,225,12,12,0,dynamic,0,row,8,3.808968,107433620,429734480,3.808790,1.0210,0.000178,1,0,omp --threads 12 --p-cores 12 --e-cores 0 --unit row --sched dynamic --chunk 0
+omp,,original,400,225,12,12,0,dynamic,0,row,8,3.866068,107433620,429734480,3.865955,1.0136,0.000113,1,1,omp --threads 12 --p-cores 12 --e-cores 0 --unit row --sched dynamic --chunk 0
+omp,,original,400,225,12,12,0,dynamic,0,row,8,4.032432,107433620,429734480,4.032294,1.0224,0.000139,1,2,omp --threads 12 --p-cores 12 --e-cores 0 --unit row --sched dynamic --chunk 0
+omp,,original,400,225,8,8,0,dynamic,0,row,8,4.527540,107433620,429734480,4.527405,1.0092,0.000135,2,0,omp --threads 8 --p-cores 8 --e-cores 0 --unit row --sched dynamic --chunk 0
+omp,,original,400,225,8,8,0,dynamic,0,row,8,4.797067,107433620,429734480,4.796902,1.0131,0.000165,2,1,omp --threads 8 --p-cores 8 --e-cores 0 --unit row --sched dynamic --chunk 0
+omp,,original,400,225,8,8,0,dynamic,0,row,8,4.738389,107433620,429734480,4.738292,1.0100,0.000097,2,2,omp --threads 8 --p-cores 8 --e-cores 0 --unit row --sched dynamic --chunk 0
