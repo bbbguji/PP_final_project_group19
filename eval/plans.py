@@ -42,52 +42,35 @@ def omp_sweep(W, H):
 
     cmds = []
 
+    # threads
     for t in THREADS:
-        # Row and pixel
-        for u, schedules in [("row", row), ("pixel", pixel)]:
-            for s, chunks in schedules.items():
-                for c in chunks:
-                    cmds.append([
-                        "omp",
-                        "--threads", str(t),
-                        "--unit", u,
-                        "--sched", s,
-                        "--chunk", str(c),
-                    ])
+        cmds.append(["omp","--threads", str(t),"--unit", "row","--sched", "dynamic", "--chunk", "4"])
 
-        # Tile
-        for u, schedules in [("tile", tile)]:
-            for s, chunks in schedules.items():
-                for c in chunks:
-                    cmds.append([
-                        "omp",
-                        "--threads", str(t),
-                        "--unit", "tile",
-                        "--sched", s,
-                        "--tile", str(c),
-                    ])
+    # Row and pixel
+    for u, schedules in [("row", row), ("pixel", pixel)]:
+        for s, chunks in schedules.items():
+            for c in chunks:
+                cmds.append(["omp", "--threads", "12", "--unit", u, "--sched", s,"--chunk", str(c)])
+
+    # Tile
+    for u, schedules in [("tile", tile)]:
+        for s, chunks in schedules.items():
+            for c in chunks:
+                cmds.append(["omp", "--threads", "12", "--unit", "tile", "--sched", s, "--tile", str(c)])
 
     return cmds
 
 def core_speed(W, H):
     """P-core x E-core."""
     cores = [
-        (1, 0), # 1 p-core
-        (12, 0), # all p-core
-
-        (0, 1), # 1 e-core
-        (0, 4), # all e-core
-
-        (12, 4) # all core
+        (6, 0),  # all p-core
+        (12, 0), # all p-core hyperthreading
+        (6, 4),  # all core 
+        (0, 4),  # all e-core
+        (12, 4)  # all core hyperthreading
     ]
-    # cores = [
-    #         (6, 0), # 1 p-core
-    #         (12, 0), # all p-core
-    
-    #         (8, 0)
-    # ]
 
-    return [["omp", "--threads", str(p+e), "--p-cores", str(p), "--e-cores", str(e), "--unit", "row", "--sched", "dynamic", "--chunk", "0"]
+    return [["omp", "--threads", str(p+e), "--p-cores", str(p), "--e-cores", str(e), "--unit", "row", "--sched", "dynamic", "--chunk", "4"]
         for (p, e) in cores]
         
 
