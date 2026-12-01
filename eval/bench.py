@@ -16,6 +16,8 @@ What it does
        summary.csv  one row per command: median/min/max time, speedup vs B1
        meta.json    git commit, dirty flag, CPU, GPU, power plan, compiler, size, reps, date
        *.bin        per-command outputs (only with --save-bin; not committed to git)
+     The three files are rewritten after every command, so a run that is interrupted or aborted
+     keeps every finished command; meta.json then has "complete": false and "cmds_done" < "cmds_total".
 
 Every program prints one line  "RESULT key=value ..."  which is what we parse.
 """
@@ -99,6 +101,18 @@ def run(cmd):
     sys.exit(f"no RESULT line from: {' '.join(cmd)}")
 
 
+def write_outputs(outdir, runs, summary, meta):
+    """(Re)write runs.csv, summary.csv and meta.json with everything measured so far."""
+    for name, rows in (("runs.csv", runs), ("summary.csv", summary)):
+        keys = list(dict.fromkeys(k for r in rows for k in r))
+        with open(os.path.join(ROOT, outdir, name), "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=keys)
+            w.writeheader()
+            w.writerows(rows)
+    with open(os.path.join(ROOT, outdir, "meta.json"), "w") as f:
+        json.dump(meta, f, indent=2, ensure_ascii=False)
+
+
 def exe(prog):
     path = os.path.join("bin", prog + EXE)
     if not os.path.exists(os.path.join(ROOT, path)):
@@ -147,6 +161,8 @@ def main():
         meta["t_seq"] = t_seq
 
     runs, summary = [], []
+    meta.update(complete=False, cmds_total=len(PLANS[a.plan](a.w, a.h)), cmds_done=0)
+    write_outputs(outdir, runs, summary, meta)
     for i, cmd in enumerate(PLANS[a.plan](a.w, a.h)):
         prog, args = cmd[0], cmd[1:]
         name = config_name(prog, args)
@@ -194,14 +210,11 @@ def main():
             if strict and v.returncode != 0:
                 sys.exit("ABORT: a CPU program with --algo original is not bit-identical to B1")
 
-    for name, rows in (("runs.csv", runs), ("summary.csv", summary)):
-        keys = list(dict.fromkeys(k for r in rows for k in r))
-        with open(os.path.join(ROOT, outdir, name), "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=keys)
-            w.writeheader()
-            w.writerows(rows)
-    with open(os.path.join(ROOT, outdir, "meta.json"), "w") as f:
-        json.dump(meta, f, indent=2, ensure_ascii=False)
+        meta["cmds_done"] = i + 1
+        write_outputs(outdir, runs, summary, meta)   # after every command: an interrupted run keeps its results
+
+    meta["complete"] = True
+    write_outputs(outdir, runs, summary, meta)
     if not a.save_bin:
         for fn in os.listdir(os.path.join(ROOT, outdir)):
             if fn.endswith(".bin"):
