@@ -65,6 +65,26 @@ def gpu_sizes(W, H):
     return cmds
 
 
+def gpu_sched(W, H, precision="fp32", algo="kahan"):
+    """Load balancing: naive bands / one launch vs time-sized bands (A) and persistent threads (B)."""
+    base = ["--precision", precision, "--algo", algo, "--block", "8x8"]
+    cmds = [["cuda_naive"] + base + ["--rows-per-launch", band_rows(W)],          # current practice
+            ["cuda_naive"] + base + ["--rows-per-launch", "0"],                    # one launch (TDR raised)
+            ["cuda_sched"] + base + ["--mode", "bands", "--launch-ms", "1000"]]    # A
+    for fetch, work in (("warp", "8x4"), ("warp", "8x8"), ("warp", "16x8"), ("block", "8x8"), ("block", "16x16")):
+        cmds.append(["cuda_sched"] + base + ["--mode", "persistent", "--fetch", fetch, "--work", work,
+                                             "--launch-ms", "1000"])
+    for ms in ("250", "500", "0"):                                                 # 0 = one launch
+        cmds.append(["cuda_sched"] + base + ["--mode", "persistent", "--fetch", "warp", "--work", "8x4",
+                                             "--launch-ms", ms])
+    return cmds
+
+
+def gpu_sched_fp64(W, H):
+    """gpu_sched with FP64 and the original integrator."""
+    return gpu_sched(W, H, "fp64", "original")
+
+
 PLANS = {
     "baseline_cpu": baseline_cpu,
     "omp_sweep": omp_sweep,
@@ -72,4 +92,6 @@ PLANS = {
     "algo_accuracy": algo_accuracy,
     "gpu_precision": gpu_precision,
     "gpu_sizes": gpu_sizes,
+    "gpu_sched": gpu_sched,
+    "gpu_sched_fp64": gpu_sched_fp64,
 }

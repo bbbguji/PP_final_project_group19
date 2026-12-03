@@ -44,6 +44,11 @@ if !RC!==0 (
 )
 
 if !RC!==0 (
+    echo [build_cuda] bin\cuda_sched.exe
+    nvcc %NVFLAGS% src\cuda\sched.cu -o bin\cuda_sched.exe || set RC=1
+)
+
+if !RC!==0 (
     echo [build_cuda] bin\flops_gpu.exe
     nvcc %NVFLAGS% src\micro\flops_gpu.cu -o bin\flops_gpu.exe || set RC=1
 )

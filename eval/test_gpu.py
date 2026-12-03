@@ -15,7 +15,8 @@ those rays fly straight at the pole and are the ones that get stuck in FP32.
     mismatch / RMSE against B1 are reported (FP32 differs from FP64 near the shadow edge).
   * invalid arguments must be rejected (exit code 2).
 
-To test a new kernel, add its executable name to KERNELS.
+To test a new kernel, add it to KERNELS: (executable, extra arguments).  cuda_sched is tested
+in several scheduling modes, including ones that force many small launches.
 """
 import argparse
 import os
@@ -30,7 +31,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXE = ".exe" if os.name == "nt" else ""
 TMP = os.path.join("results", "_gpu_test")
 
-KERNELS = ["cuda_naive"]                                  # executables in bin/ to test
+KERNELS = [                                               # (executable in bin/, extra arguments)
+    ("cuda_naive", []),
+    ("cuda_sched", ["--mode", "persistent", "--launch-ms", "0"]),
+    ("cuda_sched", ["--mode", "persistent", "--launch-ms", "0", "--items", "7"]),
+    ("cuda_sched", ["--mode", "persistent", "--fetch", "block", "--work", "16x8", "--launch-ms", "0", "--items", "5"]),
+    ("cuda_sched", ["--mode", "persistent", "--work", "32x1", "--launch-ms", "1"]),
+    ("cuda_sched", ["--mode", "bands", "--launch-ms", "1"]),
+]
+EXTRA_INVALID = {"cuda_sched": [["--mode", "rows"], ["--fetch", "grid"], ["--work", "7x3"]]}
 BLOCKS = ["32x1", "8x8", "16x2"]
 BANDS = ["0", "32", "7"]                                  # rows per launch; 0 = whole image
 FP64_EXACT_ALGOS = ["mix_pos", "mix_all"]                 # identical to original when Real = double
@@ -67,14 +76,16 @@ def main():
     ref = load(os.path.join(ROOT, ref_path))
     print(f"reference: B1 {a.w}x{a.h}, max steps {int(ref['steps'].max())}")
 
-    for k in KERNELS:
-        prog = binpath(k)
+    for k, extra in KERNELS:
+        prog = [binpath(k)] + extra
+        tag = "_".join([k] + [x.lstrip("-") for x in extra])
+        k = " ".join([k] + extra)
         print(f"\n== {k}: FP64 (must match B1) ==")
         for b in BLOCKS:
             for band in BANDS:
                 name = f"{k} fp64 block={b} rows-per-launch={band}"
-                out_path = os.path.join(TMP, f"{k}_fp64_{b}_{band}.bin")
-                rc, out = run([prog] + size + ["--precision", "fp64", "--block", b,
+                out_path = os.path.join(TMP, f"{tag}_fp64_{b}_{band}.bin")
+                rc, out = run(prog + size + ["--precision", "fp64", "--block", b,
                                                "--rows-per-launch", band, "--out", out_path])
                 if rc != 0:
                     failures.append(f"{name}: exit {rc}\n{out.strip()}")
@@ -89,8 +100,8 @@ def main():
         print(f"\n== {k}: FP64 mixed-precision integrators (must match B1) ==")
         for al in FP64_EXACT_ALGOS:
             name = f"{k} fp64 --algo {al}"
-            out_path = os.path.join(TMP, f"{k}_fp64_{al}.bin")
-            rc, out = run([prog] + size + ["--precision", "fp64", "--algo", al, "--block", "8x8",
+            out_path = os.path.join(TMP, f"{tag}_fp64_{al}.bin")
+            rc, out = run(prog + size + ["--precision", "fp64", "--algo", al, "--block", "8x8",
                                            "--rows-per-launch", "32", "--out", out_path])
             if rc != 0:
                 failures.append(f"{name}: exit {rc}\n{out.strip()}")
@@ -105,8 +116,8 @@ def main():
         print(f"\n== {k}: FP32 (original: report only; fixed integrators: no ray at max_steps) ==")
         for al in ["original"] + FIXED_FP32:
             name = f"{k} fp32 --algo {al}"
-            out_path = os.path.join(TMP, f"{k}_fp32_{al}.bin")
-            rc, out = run([prog] + size + ["--precision", "fp32", "--algo", al, "--block", "8x8",
+            out_path = os.path.join(TMP, f"{tag}_fp32_{al}.bin")
+            rc, out = run(prog + size + ["--precision", "fp32", "--algo", al, "--block", "8x8",
                                            "--rows-per-launch", "32", "--out", out_path])
             if rc != 0:
                 failures.append(f"{name}: exit {rc}\n{out.strip()}")
@@ -123,8 +134,8 @@ def main():
                 failures.append(f"{name}: {stuck} rays at max_steps")
 
         print(f"\n== {k}: invalid arguments (must exit 2) ==")
-        for bad in (["--block", "7x7"], ["--block", "64x32"], ["--precision", "fp16"]):
-            rc, out = run([prog, "--w", "32", "--h", "32"] + bad)
+        for bad in [["--block", "7x7"], ["--block", "64x32"], ["--precision", "fp16"]] + EXTRA_INVALID.get(k.split()[0], []):
+            rc, out = run(prog + ["--w", "32", "--h", "32"] + bad)
             ok = rc == 2
             print(f"  {'PASS' if ok else 'FAIL'} {' '.join(bad)}: exit {rc}")
             if not ok:

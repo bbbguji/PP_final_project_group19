@@ -31,6 +31,12 @@ struct Args {
     std::string precision = "fp64"; // fp64 | fp32
     int bx = 32, by = 1;            // block shape (threads)
     int rows_per_launch = 0;        // 0 = whole image in one launch (see docs: TDR)
+    // CUDA scheduling (src/cuda/sched.cu)
+    std::string mode = "persistent";// bands | persistent
+    double launch_ms = 1000;        // > 0: size each launch to about this many ms; 0: fixed sizes
+    int items = 0;                  // persistent, launch_ms == 0: work items per launch (0 = all)
+    int work_w = 8, work_h = 4;     // persistent: pixels per work item
+    std::string fetch = "warp";     // persistent: a warp or a whole block takes one work item
 };
 
 inline void usage(const char* prog) {
@@ -38,7 +44,8 @@ inline void usage(const char* prog) {
         "usage: %s [--w W] [--h H] [--algo NAME] [--out file.bin] [--label text]\n"
         "  OpenMP: [--threads N] [--sched static|dynamic|guided] [--chunk C]\n"
         "          [--unit row|pixel|tile] [--tile T] [--thread-csv file.csv]\n"
-        "  CUDA  : [--precision fp64|fp32] [--block BXxBY] [--rows-per-launch R]\n", prog);
+        "  CUDA  : [--precision fp64|fp32] [--block BXxBY] [--rows-per-launch R]\n"
+        "  sched : [--mode bands|persistent] [--launch-ms T] [--items N] [--work WxH] [--fetch warp|block]\n", prog);
 }
 
 inline Args parse_args(int argc, char** argv) {
@@ -62,6 +69,14 @@ inline Args parse_args(int argc, char** argv) {
         else if (!std::strcmp(k, "--thread-csv"))      a.thread_csv = need(k);
         else if (!std::strcmp(k, "--precision"))       a.precision = need(k);
         else if (!std::strcmp(k, "--rows-per-launch")) a.rows_per_launch = std::atoi(need(k));
+        else if (!std::strcmp(k, "--mode"))            a.mode = need(k);
+        else if (!std::strcmp(k, "--launch-ms"))       a.launch_ms = std::atof(need(k));
+        else if (!std::strcmp(k, "--items"))           a.items = std::atoi(need(k));
+        else if (!std::strcmp(k, "--fetch"))           a.fetch = need(k);
+        else if (!std::strcmp(k, "--work")) {
+            const char* v = need(k);
+            if (std::sscanf(v, "%dx%d", &a.work_w, &a.work_h) != 2) { std::fprintf(stderr, "--work expects WxH, e.g. 8x4\n"); std::exit(2); }
+        }
         else if (!std::strcmp(k, "--block")) {
             const char* v = need(k);
             if (std::sscanf(v, "%dx%d", &a.bx, &a.by) != 2) { std::fprintf(stderr, "--block expects BXxBY, e.g. 8x8\n"); std::exit(2); }
