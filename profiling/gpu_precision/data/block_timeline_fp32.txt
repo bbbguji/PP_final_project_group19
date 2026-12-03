@@ -1,0 +1,21 @@
+# Block timeline of cuda_naive FP32 + kahan (block 8x8), RTX 4060, 2026-12-02. One launch (r0) and bands (r = 38400/W rows).
+# Each block's first thread records %globaltimer and %smid at start/end (scratch tool, not in repo).
+# fill = block-seconds / (resident slots x span); slots = observed peak concurrent blocks (289 = 24 SM x 12).
+# tail = time from the last moment >= 90 % of slots were busy until the launch ended (summed over launches).
+tail/400x225_r0.csv: launches=1 blocks=1450 sum_span=0.1343s avg_fill=0.262 tail_frac=0.757 tail_s=0.1016s slots=289 SMs=24
+tail/400x225_r96.csv: launches=3 blocks=1450 sum_span=0.2338s avg_fill=0.132 tail_frac=0.893 tail_s=0.2087s slots=289 SMs=24
+tail/800x450_r0.csv: launches=1 blocks=5700 sum_span=0.2263s avg_fill=0.547 tail_frac=0.428 tail_s=0.0969s slots=289 SMs=24
+tail/800x450_r48.csv: launches=10 blocks=5700 sum_span=0.5164s avg_fill=0.227 tail_frac=0.816 tail_s=0.4215s slots=289 SMs=24
+tail/1200x675_r0.csv: launches=1 blocks=12750 sum_span=0.3749s avg_fill=0.717 tail_frac=0.245 tail_s=0.0918s slots=289 SMs=24
+tail/1200x675_r32.csv: launches=22 blocks=12750 sum_span=1.0209s avg_fill=0.250 tail_frac=0.792 tail_s=0.8085s slots=290 SMs=24
+tail/1920x1080_r0.csv: launches=1 blocks=32400 sum_span=0.7967s avg_fill=0.843 tail_frac=0.117 tail_s=0.0934s slots=290 SMs=24
+tail/1920x1080_r20.csv: launches=54 blocks=38880 sum_span=2.2706s avg_fill=0.351 tail_frac=0.699 tail_s=1.5881s slots=290 SMs=24
+tail/3840x2160_r0.csv: launches=1 blocks=129600 sum_span=3.2118s avg_fill=0.865 tail_frac=0.098 tail_s=0.3158s slots=291 SMs=24
+tail/3840x2160_r10.csv: launches=216 blocks=207360 sum_span=9.8865s avg_fill=0.427 tail_frac=0.611 tail_s=6.0406s slots=291 SMs=24
+
+# block durations, one launch
+400x225    median   6.30 ms  p99  23.16 ms  max   114.2 ms
+800x450    median   5.81 ms  p99  16.53 ms  max   152.8 ms
+1200x675   median   5.78 ms  p99  14.09 ms  max   141.5 ms
+1920x1080  median   5.68 ms  p99  12.73 ms  max   164.2 ms
+3840x2160  median   5.97 ms  p99  12.46 ms  max   513.3 ms

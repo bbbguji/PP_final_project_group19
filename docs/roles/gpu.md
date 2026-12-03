@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | naive kernel FP64（block 8×8） | **17.5 s = 11.7×**，只比 16 執行緒 CPU 快 17 % | [baseline gpu.md](../../profiling/baseline/gpu.md) |
 | naive kernel FP32（block 8×8） | **19.0 s，比 FP64 還慢** | 同上 |
-| FP64 的瓶頸 | FP64 運算單元使用率 89 %；SIMT 效率 94.5 % 不是問題 | [baseline gpu.md](../../profiling/baseline/gpu.md#nsight-compute瓶頸在哪) |
+| FP64 的瓶頸 | ① 分段的負載不平衡佔 31 %（GPU 平均只有 59 % 是滿的）；② 一次 launch 時 FP64 單元約 94 % 在工作；③ 其中一半是除法（GPU 用軟體做 FP64 除法）。SIMT 效率 94.5 %、occupancy 都不是問題 | [GPU FP64 為什麼只比 CPU 快一點](../../profiling/gpu_fp64_bottleneck/README.md) |
 | 硬體上限 | GPU FP64 219 GFLOPS、FP32 14,648；CPU 純量（我們的程式）16 執行緒 99。所以只用 FP64，GPU 最多比 CPU 快約 2.2 倍 | [峰值測試](../../profiling/peak_flops/README.md) |
 | FP32 在一般區段 | **比 FP64 快 19 倍**（46.5 ms 對 890 ms） | 同上 |
 | FP32 為什麼整體反而慢 | 33 條朝極軸的光線卡到 200 萬步上限（原因：θ 在極軸附近凍結，見 [診斷](../../profiling/gpu_fp32_stuck/README.md)），同一段的 GPU 實際使用率只剩 6 % | [baseline gpu.md](../../profiling/baseline/gpu.md#fp32-為什麼反而比較慢) |
@@ -33,7 +33,7 @@
 
 1. **跟哪個 CPU 比、GPU 有沒有做排程優化。** 目前最強的 CPU 是 Orig-OMP 16 執行緒（20.5 s）；最後要換成 CPU 組最好的版本。naive kernel 完全沒有排程優化（一個執行緒固定一個像素），但一次 launch 時 GPU 硬體會動態分配 block，比分段快 1.3–3.1 倍（[§5](../../profiling/gpu_precision/README.md#5-gpu-本身的排程)）。CPU 全部是 FP64，所以 GPU 的 FP32 數字一定要附上對 ref8 的誤差（[§3](../../profiling/gpu_precision/README.md#3-誤差對-ref8)）。
 2. **圖更大時 GPU 的優勢會不會出來。** [§4](../../profiling/gpu_precision/README.md#4-影像大小gpu-的優勢要在大圖才出來嗎)：FP32 對 OMP 16 從 22× 增加到 66×，1920×1080 後持平；FP64 一直是 1.3–1.8×。
-3. **FP64 為什麼慢。** 用 [峰值測試](../../profiling/peak_flops/README.md) 的兩張圖：硬體比例（實測 1/67）和 Nsight 的 FP64 單元使用率（89 %）；另外 `mix_all` 每步只多 6 個 FP64 加法就用掉 26 % 的 FP64 單元（[§5](../../profiling/gpu_precision/README.md#5-gpu-本身的排程)）。
+3. **FP64 為什麼慢。** 用 [峰值測試](../../profiling/peak_flops/README.md) 的兩張圖：硬體比例（實測 1/67）和 Nsight 的 FP64 單元使用率（89 %）；另外 `mix_all` 每步只多 6 個 FP64 加法就用掉 26 % 的 FP64 單元（[§5](../../profiling/gpu_precision/README.md#5-gpu-本身的排程)）。完整的拆解在 [GPU FP64 為什麼只比 CPU 快一點](../../profiling/gpu_fp64_bottleneck/README.md)：分段的負載不平衡（31 %）、FP64 單元滿載、除法佔一半的 FP64 指令；把除法改成乘倒數，GPU 快 2.0 倍、CPU 只快 1.1–1.2 倍。
 
 ## 要改哪些檔案
 

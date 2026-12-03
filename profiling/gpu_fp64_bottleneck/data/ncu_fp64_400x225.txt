@@ -1,0 +1,74 @@
+# Nsight Compute 2026.4.0, cuda_naive FP64 (algo original, block 8x8), 400x225, one launch (--rows-per-launch 0).
+# evals = 429,734,480 (thread-level derivative evaluations). Per-eval = thread instructions / evals.
+
+## key metrics, original kernel
+gpc__cycles_elapsed.max.per_second                                                   2.488834 Ghz
+sm__cycles_active.avg                                                       3790082106.333333 cycle
+launch__registers_per_thread                                                              124 register/thread
+launch__occupancy_limit_registers                                                    8.000000 block
+sm__warps_active.avg.pct_of_peak_sustained_active                                   27.215633 %
+sm__pipe_fp64_cycles_active.avg.pct_of_peak_sustained_active                        87.934884 %
+smsp__inst_executed.sum                                                     9387911651.000000 inst
+smsp__inst_executed_pipe_fp64.sum                                           4999206470.000000 inst
+smsp__sass_thread_inst_executed_op_dfma_pred_on.sum                        97858046217.000000 inst
+smsp__sass_thread_inst_executed_op_dmul_pred_on.sum                        31346389604.000000 inst
+smsp__sass_thread_inst_executed_op_dadd_pred_on.sum                         7626383506.000000 inst
+smsp__thread_inst_executed_per_inst_executed.ratio                                      28.50 
+
+## SASS opcode mix, original kernel (warp instructions executed, thread instructions per eval)
+opcode                      warp inst  share  per eval
+DFMA                       3463902532  36.9%    227.72
+DMUL                       1101336784  11.7%     72.94
+BRA                         556659146   5.9%     30.97
+BSYNC                       509065478   5.4%     33.71
+BSSY                        507562733   5.4%     33.71
+IMAD.MOV.U32                418205950   4.5%     27.73
+FSETP.GEU.AND               408866185   4.4%     27.20
+MUFU.RCP64H                 408866063   4.4%     27.20
+FFMA                        349463994   3.7%     23.22
+FSETP.GT.AND                349463994   3.7%     23.22
+DADD                        268274724   2.9%     17.75
+FSEL                        225999570   2.4%     14.99
+LDG.E.64.CONSTANT           205089246   2.2%     13.51
+IADD3                        84926572   0.9%      5.65
+MOV                          75758433   0.8%      5.00
+LOP3.LUT                     49384596   0.5%      3.25
+CS2R                         45568782   0.5%      3.00
+DSETP.GEU.AND                45548103   0.5%      3.00
+I2F.F64                      34192941   0.4%      2.25
+IMAD.WIDE                    34184391   0.4%      2.25
+DSETP.GE.AND                 34181541   0.4%      2.25
+F2I.F64                      34181541   0.4%      2.25
+STL                          34181541   0.4%      2.25
+R2P                          34181541   0.4%      2.25
+ISETP.EQ.AND                 34172262   0.4%      2.25
+DFMA+DMUL+DADD+DSETP per eval: 324.8 ; MUFU.RCP64H (one per division) per eval: 27.20 ; F2I.F64 (one per sin/cos range reduction) per eval: 2.25
+
+## one FP64 division as compiled (excerpt around a MUFU.RCP64H site): reciprocal estimate + 5 DFMA refinement
+    MUFU.RCP64H R41, R29
+    R2P PR, R0, 0x3
+    IMAD.MOV.U32 R0, RZ, RZ, 0x3de5db65
+    DMUL R44, R4, R4
+    IMAD.MOV.U32 R40, RZ, RZ, 0x1
+    BSSY B0, 0xb00ea12d0
+    IMAD.MOV.U32 R46, RZ, RZ, c[0x0][0x180]
+    IMAD.MOV.U32 R47, RZ, RZ, c[0x0][0x184]
+    FSEL R3, R0, -0.082518599927425384521, !P0
+    IMAD.MOV.U32 R2, RZ, RZ, 0x79785eba
+    FSEL R2, -R2, 4.2945490664224492434e-19, !P0
+    DFMA R42, -R28, R40, 1
+    DFMA R42, R42, R42, R42
+    DFMA R42, R40, R42, R40
+    DFMA R40, -R28, R42, 1
+    DFMA R40, R42, R40, R42
+    DFMA R2, R44, R2, R26
+    MOV R26, c[0x0][0x178]
+    IMAD.MOV.U32 R27, RZ, RZ, c[0x0][0x17c]
+
+## division-free variant (nodiv), same image, metrics only
+smsp__inst_executed.sum                    3,885,078,314
+smsp__inst_executed_pipe_fp64.sum          2,422,722,302   (original 4,999,206,470: -51.5 %)
+smsp__sass_thread_inst_executed_op_dfma    32,019,237,905   (original 97,858,046,217)
+smsp__sass_thread_inst_executed_op_dmul    27,810,879,704   (original 31,346,389,604)
+smsp__sass_thread_inst_executed_op_dadd     3,227,484,822   (original  7,626,383,506)
+sm__pipe_fp64_cycles_active (pct of active)        86.1 %   (original 87.9 %)

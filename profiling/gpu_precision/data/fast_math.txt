@@ -1,0 +1,79 @@
+# Fast-math study, FP32 + kahan and plain FP32 (algo original), block 8x8, RTX 4060, 2026-12-02. Median of 3 runs.
+# r0 = default nvcc flags; ftz = -ftz=true; pdiv = -prec-div=false; psqrt = -prec-sqrt=false;
+# div = -ftz=false -prec-div=false -prec-sqrt=false; fm = --use_fast_math (also approximate sin/cos).
+# rows=0: one launch; rows>0: bands. Scratch builds of src/cuda/naive.cu, not in repo.
+
+## time (s)
+size       build  algo      launch   median  n
+1200x675   div    kahan     bands     0.420  6
+1200x675   div    kahan     one       0.200  6
+1200x675   div    original  bands     9.313  3
+1200x675   div    original  one       2.655  3
+1200x675   fm     kahan     bands    10.881  3
+1200x675   fm     kahan     one       1.571  3
+1200x675   fm     original  bands    12.615  3
+1200x675   fm     original  one       1.591  3
+1200x675   ftz    kahan     bands     1.044  3
+1200x675   ftz    kahan     one       0.383  3
+1200x675   ftz    original  bands    19.347  3
+1200x675   ftz    original  one       4.256  3
+1200x675   pdiv   kahan     bands     0.419  3
+1200x675   pdiv   kahan     one       0.198  3
+1200x675   psqrt  kahan     bands     1.028  3
+1200x675   psqrt  kahan     one       0.375  3
+1200x675   r0     kahan     bands     1.029  6
+1200x675   r0     kahan     one       0.381  6
+1200x675   r0     original  bands    19.174  3
+1200x675   r0     original  one       4.564  3
+1920x1080  div    kahan     bands     0.927  6
+1920x1080  div    kahan     one       0.440  6
+1920x1080  div    original  bands    12.293  3
+1920x1080  div    original  one       2.746  3
+1920x1080  fm     kahan     bands    28.453  3
+1920x1080  fm     kahan     one       2.146  3
+1920x1080  fm     original  bands    29.885  3
+1920x1080  fm     original  one       2.295  3
+1920x1080  ftz    kahan     bands     2.263  3
+1920x1080  ftz    kahan     one       0.830  3
+1920x1080  ftz    original  bands    25.705  3
+1920x1080  ftz    original  one       4.959  3
+1920x1080  pdiv   kahan     bands     0.919  3
+1920x1080  pdiv   kahan     one       0.433  3
+1920x1080  psqrt  kahan     bands     2.257  3
+1920x1080  psqrt  kahan     one       0.805  3
+1920x1080  r0     kahan     bands     2.236  6
+1920x1080  r0     kahan     one       0.809  6
+1920x1080  r0     original  bands    25.825  3
+1920x1080  r0     original  one       4.955  3
+
+## accuracy vs ref8 (eval/precision_report.py; ring = 3 px at 1200x675, 5 px at 1920x1080)
+reference ref8_1200x675.bin: 1200x675, sky 582428 px, of which within 3 px of the shadow edge (ring) 7978 px (1.37 %)
+label                  mismatch maxstep  RMSE all RMSE rest RMSE ring  >1% px (ring)  |H| med        steps
+r0-kahan                      0       0  1.47e-03  1.66e-05  1.25e-02      78     78  5.2e-08    966511951
+r0-original                  33      33  2.26e-03  1.13e-04  1.93e-02     277    271  7.8e-07   1037927985
+ftz-kahan                     0       0  1.47e-03  1.66e-05  1.25e-02      78     78  5.2e-08    966511951
+ftz-original                 33      33  2.26e-03  1.13e-04  1.93e-02     277    271  7.8e-07   1037927985
+pdiv-kahan                    0       0  3.24e-03  2.24e-03  2.01e-02     292    158  5.4e-08    966510276
+psqrt-kahan                   0       0  1.45e-03  1.65e-05  1.24e-02      77     77  5.6e-08    966512059
+div-kahan                     0       0  3.25e-03  2.24e-03  2.02e-02     296    162  6.7e-08    966510424
+div-original                 34      33  3.45e-03  2.08e-03  2.36e-02     443    336  7.8e-07   1037344803
+fm-kahan                    116     177  2.60e-03  1.01e-03  2.05e-02     198    165  9.8e-08   1319940571
+fm-original                 110     174  3.07e-03  1.06e-03  2.46e-02     390    351  7.9e-07   1315393442
+reference ref8_1920x1080.bin: 1920x1080, sky 1490976 px, of which within 5 px of the shadow edge (ring) 19610 px (1.32 %)
+label                  mismatch maxstep  RMSE all RMSE rest RMSE ring  >1% px (ring)  |H| med        steps
+r0-kahan                      0       0  6.48e-04  1.76e-05  5.65e-03     175    175  5.2e-08   2473979347
+r0-original                  58      56  1.89e-03  1.01e-04  1.64e-02     654    641  7.8e-07   2590669859
+ftz-kahan                     0       0  6.48e-04  1.76e-05  5.65e-03     175    175  5.2e-08   2473979347
+ftz-original                 58      56  1.89e-03  1.01e-04  1.64e-02     654    641  7.8e-07   2590669859
+pdiv-kahan                    0       0  2.78e-03  2.04e-03  1.66e-02     523    313  5.4e-08   2473979723
+psqrt-kahan                   0       0  7.01e-04  1.75e-05  6.11e-03     175    175  5.6e-08   2473979728
+div-kahan                     0       0  2.85e-03  2.04e-03  1.75e-02     523    313  6.8e-08   2473980075
+div-original                 57      56  2.69e-03  1.89e-03  1.69e-02     903    726  7.8e-07   2590674134
+fm-kahan                    200     305  1.85e-03  6.71e-04  1.51e-02     341    296  9.9e-08   3083064287
+fm-original                 183     287  2.26e-03  9.05e-04  1.81e-02     785    716  7.9e-07   3050367383
+
+## where the approximate-division error is: centre column x = W/2 (alpha = 0, rays towards the pole) vs the rest
+1200x675 r0    RMSE without centre column 1.47e-03   centre column RMSE 5.79e-06, >1 % error 0 / 159 sky px
+1200x675 pdiv  RMSE without centre column 2.33e-03   centre column RMSE 1.36e-01, >1 % error 144 / 159 sky px
+1920x1080 r0    RMSE without centre column 6.48e-04   centre column RMSE 2.96e-05, >1 % error 0 / 255 sky px
+1920x1080 pdiv  RMSE without centre column 1.65e-03   centre column RMSE 1.71e-01, >1 % error 226 / 255 sky px
