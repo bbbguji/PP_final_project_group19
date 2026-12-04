@@ -77,6 +77,8 @@ def config_name(prog, args):
         ("--unit", ""),
         ("--sched", ""),
         ("--chunk", "c"),
+        ("--p-chunk", "pc"),
+        ("--e-chunk", "ec"),
         ("--tile", "tile"),
         ("--p-cores", "p"),
         ("--e-cores", "e"),
