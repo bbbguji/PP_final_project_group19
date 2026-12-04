@@ -1,0 +1,8 @@
+prog,label,algo,W,H,threads,p_cores,e_cores,sched,chunk,unit,tile,p_chunk,e_chunk,pin_threads,time,steps,evals,max_busy,imbalance,overhead,cmd_id,cmd,time_median,time_min,time_max,reps,speedup
+omp,,rk45,1200,675,1,0,0,dynamic,4,row,8,8,3,0,45.137797,81827453,618921378,45.137486,1.0000,0.000310,0,omp --algo rk45 --threads 1 --unit row --sched dynamic --chunk 4,45.081971,45.053062,45.137797,5,4.553
+omp,,rk45,1200,675,2,0,0,dynamic,4,row,8,8,3,0,23.376382,81827453,618921378,23.376200,1.0035,0.000182,1,omp --algo rk45 --threads 2 --unit row --sched dynamic --chunk 4,23.406200,23.376382,23.469593,5,8.768
+omp,,rk45,1200,675,4,0,0,dynamic,4,row,8,8,3,0,12.263979,81827453,618921378,12.263875,1.0091,0.000104,2,omp --algo rk45 --threads 4 --unit row --sched dynamic --chunk 4,11.907467,11.879172,12.263979,5,17.236
+omp,,rk45,1200,675,6,0,0,dynamic,4,row,8,8,3,0,8.266439,81827453,618921378,8.258789,1.0140,0.007650,3,omp --algo rk45 --threads 6 --unit row --sched dynamic --chunk 4,8.265466,8.239872,8.266569,5,24.831
+omp,,rk45,1200,675,8,0,0,dynamic,4,row,8,8,3,0,7.222936,81827453,618921378,7.216920,1.0128,0.006017,4,omp --algo rk45 --threads 8 --unit row --sched dynamic --chunk 4,7.222936,7.176109,7.257826,5,28.414
+omp,,rk45,1200,675,12,0,0,dynamic,4,row,8,8,3,0,5.708122,81827453,618921378,5.704355,1.0242,0.003767,5,omp --algo rk45 --threads 12 --unit row --sched dynamic --chunk 4,5.677809,5.638395,5.708122,5,36.147
+omp,,rk45,1200,675,16,0,0,dynamic,4,row,8,8,3,0,4.671920,81827453,618921378,4.668806,1.0233,0.003114,6,omp --algo rk45 --threads 16 --unit row --sched dynamic --chunk 4,4.680360,4.664971,4.696159,5,43.850
