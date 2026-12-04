@@ -116,6 +116,60 @@ def weighted_dynamic(W, H):
                 "--e-chunk", str(ec),
             ])
     return cmds
+
+def rk45_scaling(W, H):
+    """Thread scalability of the RK45 algorithm."""
+
+    cmds = []
+
+    for t in THREADS:
+        cmds.append([
+            "omp",
+            "--algo", "rk45",
+            "--threads", str(t),
+            "--unit", "row",
+            "--sched", "dynamic",
+            "--chunk", "4",
+        ])
+
+    return cmds
+
+def cpu_final_speedup(W, H):
+    """Final performance comparison of CPU optimizations."""
+
+    cmds = []
+
+    for algo in ["original", "rk45"]:
+        base = [
+            "omp",
+            "--algo", algo,
+            "--threads", "16",
+            "--unit", "row",
+        ]
+
+        # Original OpenMP scheduling
+        cmds.append(base + [
+            "--sched", "dynamic",
+            "--chunk", "10",
+        ])
+
+        # Chunk size optimization
+        cmds.append(base + [
+            "--sched", "dynamic",
+            "--chunk", "4",
+        ])
+
+        # Weighted dynamic scheduling
+        cmds.append(base + [
+            "--p-cores", "12",
+            "--e-cores", "4",
+            "--pin-threads",
+            "--sched", "weighted_dynamic",
+            "--p-chunk", "8",
+            "--e-chunk", "3",
+        ])
+
+    return cmds
         
 
 
@@ -137,6 +191,8 @@ PLANS = {
     "omp_sweep": omp_sweep,
     "core_speed": core_speed, 
     "weighted_dynamic": weighted_dynamic,
+    "rk45_scaling": rk45_scaling,
+    "cpu_final_speedup": cpu_final_speedup,
     "gpu_naive": gpu_naive,
     "algo_accuracy": algo_accuracy,
 }
