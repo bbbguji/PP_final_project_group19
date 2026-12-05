@@ -71,7 +71,7 @@ def core_speed(W, H):
         (12, 4)  # all core hyperthreading
     ]
 
-    return [["omp", "--threads", str(p+e), "--p-cores", str(p), "--e-cores", str(e), "--unit", "tile", "--sched", "dynamic", "--tile", "2" "--chunk", "1"]
+    return [["omp", "--threads", str(p+e), "--p-cores", str(p), "--e-cores", str(e), "--unit", "tile", "--sched", "dynamic", "--tile", "2", "--chunk", "1"]
         for (p, e) in cores]
 
 def weighted_dynamic(W, H):
