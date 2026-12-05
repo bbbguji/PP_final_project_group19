@@ -86,6 +86,7 @@ struct alignas(64) ThreadStat {   // aligned: no false sharing between threads
     long long items = 0;     // work items processed
     long long steps = 0;     // integration steps processed
     int cpu_first = -1, cpu_last = -1;
+    long long distributions = 0;
 };
 
 int main(int argc, char** argv) {
@@ -180,14 +181,22 @@ int main(int argc, char** argv) {
                 if (weighted) {
                     const int chunk = tid < args.p_cores ? args.p_chunk : args.e_chunk;
                     while (true) {
-                        const long long begin = next_item.fetch_add(chunk, std::memory_order_relaxed);
-                        if (begin >= n_items) break;
+                        const long long begin =next_item.fetch_add(chunk, std::memory_order_relaxed);
+                        if (begin >= n_items)break;
+                        me.distributions++;
                         const long long end = std::min(begin + chunk, n_items);
                         for (long long it = begin; it < end; ++it) compute_item(it);
                     }
                 } else {
                     #pragma omp for schedule(runtime) nowait
                     for (long long it = 0; it < n_items; ++it) compute_item(it);
+                    if (args.sched == "dynamic") {
+                        int chunk = std::max(1, args.chunk);
+                        me.distributions = (me.items + chunk -1) / chunk;
+                    }
+                    else {
+                        me.distributions = -1;
+                    }
                 }
                 me.cpu_last = current_cpu();
             }
@@ -200,23 +209,28 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "thread affinity failed\n"); return 3;
     }
     double max_busy = 0, sum_busy = 0;
-    for (auto& s : ts) { max_busy = std::max(max_busy, s.busy); sum_busy += s.busy; }
+    long long total_distributions = 0;
+    for (auto& s : ts) { 
+        max_busy = std::max(max_busy, s.busy); sum_busy += s.busy; 
+        total_distributions += s.distributions;
+    }
+    if (!weighted && args.sched != "dynamic") total_distributions = -1;
     double imbalance = sum_busy > 0 ? max_busy / (sum_busy / nthreads) : 0;
     double makespan = t1 - t0;
     auto Tt = kcommon::totals(px);
 
     std::printf("RESULT prog=omp label=%s algo=%s W=%d H=%d threads=%d p_cores=%d e_cores=%d sched=%s chunk=%d unit=%s tile=%d p_chunk=%d e_chunk=%d pin_threads=%d "
-                "time=%.6f steps=%lld evals=%lld max_busy=%.6f imbalance=%.4f overhead=%.6f\n",
+                "time=%.6f steps=%lld evals=%lld max_busy=%.6f imbalance=%.4f overhead=%.6f\n distributions=%lld\n",
                 args.label.c_str(), args.algo.c_str(), W, H, nthreads, args.p_cores, args.e_cores, args.sched.c_str(), args.chunk,
-                args.unit.c_str(), T, args.p_chunk, args.e_chunk, int(pin), makespan, Tt.steps, Tt.evals, max_busy, imbalance, makespan - max_busy);
+                args.unit.c_str(), T, args.p_chunk, args.e_chunk, int(pin), makespan, Tt.steps, Tt.evals, max_busy, imbalance, makespan - max_busy, total_distributions);
 
     if (!args.thread_csv.empty()) {
         FILE* f = std::fopen(args.thread_csv.c_str(), "w");
         if (f) {
-            std::fprintf(f, "thread,cpu_first,cpu_last,busy,first,last,items,steps\n");
+            std::fprintf(f, "thread,cpu_first,cpu_last,busy,first,last,items,steps, distributions\n");
             for (int i = 0; i < nthreads; i++)
-                std::fprintf(f, "%d,%d,%d,%.6f,%.6f,%.6f,%lld,%lld\n", i, ts[i].cpu_first, ts[i].cpu_last,
-                             ts[i].busy, ts[i].first, ts[i].last, ts[i].items, ts[i].steps);
+                std::fprintf(f, "%d,%d,%d,%.6f,%.6f,%.6f,%lld,%lld,%lld\n", i, ts[i].cpu_first, ts[i].cpu_last,
+                             ts[i].busy, ts[i].first, ts[i].last, ts[i].items, ts[i].steps, ts[i].distributions);
             std::fclose(f);
         }
     }

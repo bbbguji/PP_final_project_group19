@@ -66,29 +66,41 @@ def core_speed(W, H):
         (6, 0),  # all p-core
         (12, 0), # all p-core hyperthreading
         (6, 4),  # all core 
+        (10, 0), # hyperthreading comparison
         (0, 4),  # all e-core
         (12, 4)  # all core hyperthreading
     ]
 
-    return [["omp", "--threads", str(p+e), "--p-cores", str(p), "--e-cores", str(e), "--unit", "row", "--sched", "dynamic", "--chunk", "4"]
+    return [["omp", "--threads", str(p+e), "--p-cores", str(p), "--e-cores", str(e), "--unit", "tile", "--sched", "dynamic", "--tile", "2" "--chunk", "1"]
         for (p, e) in cores]
 
 def weighted_dynamic(W, H):
-    """Heterogeneity-aware dynamic scheduling."""
+    """Heterogeneity-aware scheduling with fine-grained tiles."""
 
     cmds = []
 
     cores = [(12, 4)]
 
-    chunks = [
+    native_chunks = [1, 4, 16, 64, 256]
+
+    weighted_chunks = [
         (1, 1),
-        (2, 1),
-        (4, 1),
+
+        (4, 4),
         (4, 2),
-        (8, 2),
-        (8, 3),
-        (8, 4),
+        (4, 1),
+
+        (16, 16),
         (16, 8),
+        (16, 4),
+
+        (64, 64),
+        (64, 32),
+        (64, 16),
+
+        (256, 256),
+        (256, 128),
+        (256, 64),
     ]
 
     for p, e in cores:
@@ -98,23 +110,25 @@ def weighted_dynamic(W, H):
             "--p-cores", str(p),
             "--e-cores", str(e),
             "--pin-threads",
-            "--unit", "row",
+            "--unit", "tile",
+            "--tile", "4",
         ]
 
         # OpenMP native dynamic baseline
-        for c in [1, 2, 4, 8, 16]:
+        for c in native_chunks:
             cmds.append(base + [
                 "--sched", "dynamic",
                 "--chunk", str(c),
             ])
 
-        # Custom weighted dynamic
-        for pc, ec in chunks:
+        # Custom dynamic / weighted dynamic
+        for pc, ec in weighted_chunks:
             cmds.append(base + [
                 "--sched", "weighted_dynamic",
                 "--p-chunk", str(pc),
                 "--e-chunk", str(ec),
             ])
+
     return cmds
 
 def rk45_scaling(W, H):
