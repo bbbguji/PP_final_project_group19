@@ -71,7 +71,7 @@ def core_speed(W, H):
         (12, 4)  # all core hyperthreading
     ]
 
-    return [["omp", "--threads", str(p+e), "--p-cores", str(p), "--e-cores", str(e), "--unit", "tile", "--sched", "dynamic", "--tile", "2", "--chunk", "1"]
+    return [["omp", "--threads", str(p+e), "--p-cores", str(p), "--e-cores", str(e), "--pin-threads", "--unit", "tile", "--sched", "dynamic", "--tile", "2", "--chunk", "1"]
         for (p, e) in cores]
 
 def weighted_dynamic(W, H):
@@ -112,6 +112,70 @@ def weighted_dynamic(W, H):
             "--pin-threads",
             "--unit", "tile",
             "--tile", "4",
+        ]
+
+        # OpenMP native dynamic baseline
+        for c in native_chunks:
+            cmds.append(base + [
+                "--sched", "dynamic",
+                "--chunk", str(c),
+            ])
+
+        # Custom dynamic / weighted dynamic
+        for pc, ec in weighted_chunks:
+            cmds.append(base + [
+                "--sched", "weighted_dynamic",
+                "--p-chunk", str(pc),
+                "--e-chunk", str(ec),
+            ])
+
+    return cmds
+
+def weighted_dynamic_pixel(W, H):
+    """Heterogeneity-aware dynamic scheduling with pixels."""
+
+    cmds = []
+
+    cores = [(12, 4)]
+
+    native_chunks = [1, 4, 16, 64, 256, 1024, 4096]
+
+    weighted_chunks = [
+        (1, 1),
+
+        (4, 4),
+        (4, 2),
+        (4, 1),
+
+        (16, 16),
+        (16, 8),
+        (16, 4),
+
+        (64, 64),
+        (64, 32),
+        (64, 16),
+
+        (256, 256),
+        (256, 128),
+        (256, 64),
+
+        (1024, 1024),
+        (1024, 512),
+        (1024, 256),
+
+        (4096, 4096),
+        (4096, 2048),
+        (4096, 1024),
+    ]
+
+    for p, e in cores:
+        base = [
+            "omp",
+            "--threads", str(p + e),
+            "--p-cores", str(p),
+            "--e-cores", str(e),
+            "--pin-threads",
+            "--unit", "pixel",
         ]
 
         # OpenMP native dynamic baseline
@@ -205,6 +269,7 @@ PLANS = {
     "omp_sweep": omp_sweep,
     "core_speed": core_speed, 
     "weighted_dynamic": weighted_dynamic,
+    "weighted_dynamic_pixel": weighted_dynamic_pixel,
     "rk45_scaling": rk45_scaling,
     "cpu_final_speedup": cpu_final_speedup,
     "gpu_naive": gpu_naive,

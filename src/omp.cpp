@@ -220,14 +220,14 @@ int main(int argc, char** argv) {
     auto Tt = kcommon::totals(px);
 
     std::printf("RESULT prog=omp label=%s algo=%s W=%d H=%d threads=%d p_cores=%d e_cores=%d sched=%s chunk=%d unit=%s tile=%d p_chunk=%d e_chunk=%d pin_threads=%d "
-                "time=%.6f steps=%lld evals=%lld max_busy=%.6f imbalance=%.4f overhead=%.6f\n distributions=%lld\n",
+                "time=%.6f steps=%lld evals=%lld max_busy=%.6f imbalance=%.4f overhead=%.6f distributions=%lld\n",
                 args.label.c_str(), args.algo.c_str(), W, H, nthreads, args.p_cores, args.e_cores, args.sched.c_str(), args.chunk,
                 args.unit.c_str(), T, args.p_chunk, args.e_chunk, int(pin), makespan, Tt.steps, Tt.evals, max_busy, imbalance, makespan - max_busy, total_distributions);
 
     if (!args.thread_csv.empty()) {
         FILE* f = std::fopen(args.thread_csv.c_str(), "w");
         if (f) {
-            std::fprintf(f, "thread,cpu_first,cpu_last,busy,first,last,items,steps, distributions\n");
+            std::fprintf(f, "thread,cpu_first,cpu_last,busy,first,last,items,steps,distributions\n");
             for (int i = 0; i < nthreads; i++)
                 std::fprintf(f, "%d,%d,%d,%.6f,%.6f,%.6f,%lld,%lld,%lld\n", i, ts[i].cpu_first, ts[i].cpu_last,
                              ts[i].busy, ts[i].first, ts[i].last, ts[i].items, ts[i].steps, ts[i].distributions);
