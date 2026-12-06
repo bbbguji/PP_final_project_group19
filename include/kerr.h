@@ -53,6 +53,9 @@ struct Params {
     double theta_cam = 1.57079632679;
     double max_dist = 2000.0;       // escape radius
     int max_steps = 2000000;
+    // adaptive RK45 (integrators/rk45_gpu.h); defaults = rk45.h Options
+    double rk_rtol = 1e-6, rk_atol = 1e-9;
+    double rk_h_initial = 5.0, rk_h_min = 1e-8, rk_h_max = 100.0;
 };
 
 template <typename Real>

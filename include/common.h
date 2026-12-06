@@ -42,6 +42,8 @@ struct Args {
     int items = 0;                  // persistent, launch_ms == 0: work items per launch (0 = all)
     int work_w = 8, work_h = 4;     // persistent: pixels per work item
     std::string fetch = "warp";     // persistent: a warp or a whole block takes one work item
+    // adaptive RK45 on the GPU (rk45_gpu.h); < 0 = keep the Params default
+    double rtol = -1, atol = -1, h_min = -1, h_max = -1, h_initial = -1;
 };
 
 inline void usage(const char* prog) {
@@ -52,7 +54,8 @@ inline void usage(const char* prog) {
         "          [--p-chunk C --e-chunk C]\n"
         "          [--unit row|pixel|tile] [--tile T] [--thread-csv file.csv]\n"
         "  CUDA  : [--precision fp64|fp32] [--block BXxBY] [--rows-per-launch R]\n"
-        "  sched : [--mode bands|persistent] [--launch-ms T] [--items N] [--work WxH] [--fetch warp|block]\n", prog);
+        "  sched : [--mode bands|persistent] [--launch-ms T] [--items N] [--work WxH] [--fetch warp|block]\n"
+        "  rk45  : [--rtol R] [--atol A] [--h-min H] [--h-max H] [--h-initial H]   (GPU rk45 only)\n", prog);
 }
 
 inline Args parse_args(int argc, char** argv) {
@@ -85,6 +88,11 @@ inline Args parse_args(int argc, char** argv) {
         else if (!std::strcmp(k, "--launch-ms"))       a.launch_ms = std::atof(need(k));
         else if (!std::strcmp(k, "--items"))           a.items = std::atoi(need(k));
         else if (!std::strcmp(k, "--fetch"))           a.fetch = need(k);
+        else if (!std::strcmp(k, "--rtol"))            a.rtol = std::atof(need(k));
+        else if (!std::strcmp(k, "--atol"))            a.atol = std::atof(need(k));
+        else if (!std::strcmp(k, "--h-min"))           a.h_min = std::atof(need(k));
+        else if (!std::strcmp(k, "--h-max"))           a.h_max = std::atof(need(k));
+        else if (!std::strcmp(k, "--h-initial"))       a.h_initial = std::atof(need(k));
         else if (!std::strcmp(k, "--work")) {
             const char* v = need(k);
             if (std::sscanf(v, "%dx%d", &a.work_w, &a.work_h) != 2) { std::fprintf(stderr, "--work expects WxH, e.g. 8x4\n"); std::exit(2); }
@@ -96,6 +104,15 @@ inline Args parse_args(int argc, char** argv) {
         else { usage(argv[0]); std::exit(2); }
     }
     return a;
+}
+
+// Apply the RK45 options given on the command line (GPU programs).
+inline void apply_rk45(const Args& a, kerr::Params& P) {
+    if (a.rtol > 0) P.rk_rtol = a.rtol;
+    if (a.atol > 0) P.rk_atol = a.atol;
+    if (a.h_min > 0) P.rk_h_min = a.h_min;
+    if (a.h_max > 0) P.rk_h_max = a.h_max;
+    if (a.h_initial > 0) P.rk_h_initial = a.h_initial;
 }
 
 inline double now_sec() {

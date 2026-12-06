@@ -173,6 +173,7 @@ template <class Tag, typename Real>
 static RunInfo run(const kcommon::Args& a, kerr::PixelResult* d_out) {
     RunInfo info;
     kerr::Params P;
+    kcommon::apply_rk45(a, P);
     dim3 block(a.bx, a.by);
     int dev = 0, n_sm = 0;
     CUDA_CHECK(cudaGetDevice(&dev));
@@ -288,14 +289,16 @@ int main(int argc, char** argv) {
     CUDA_CHECK(cudaFree(d_out));
 
     auto T = kcommon::totals(px);
+    kerr::Params Pr;
+    kcommon::apply_rk45(a, Pr);
     float max_launch = 0;
     for (float m : info.launches) max_launch = std::max(max_launch, m);
     std::printf("RESULT prog=cuda_sched label=%s algo=%s W=%d H=%d precision=%s block=%dx%d mode=%s "
                 "work=%dx%d fetch=%s launch_ms=%g items=%d resident=%d launches=%zu max_launch=%.6f "
-                "time=%.6f steps=%lld evals=%lld\n",
+                "time=%.6f steps=%lld evals=%lld rtol=%g atol=%g h_min=%g\n",
                 a.label.c_str(), a.algo.c_str(), a.W, a.H, a.precision.c_str(), a.bx, a.by, a.mode.c_str(),
                 a.work_w, a.work_h, a.fetch.c_str(), a.launch_ms, a.items, info.resident, info.launches.size(),
-                max_launch / 1000.0, info.ms / 1000.0, T.steps, T.evals);
+                max_launch / 1000.0, info.ms / 1000.0, T.steps, T.evals, Pr.rk_rtol, Pr.rk_atol, Pr.rk_h_min);
     std::printf("LAUNCH_MS");
     for (float m : info.launches) std::printf(" %.2f", m);
     std::printf("\n");

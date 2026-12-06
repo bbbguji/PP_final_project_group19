@@ -23,6 +23,8 @@ import os
 import subprocess
 import sys
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kbh import load                    # noqa: E402
 from validate import tol_metrics        # noqa: E402
@@ -46,6 +48,7 @@ FP64_EXACT_ALGOS = ["mix_pos", "mix_all"]                 # identical to origina
 FIXED_FP32 = ["mix_pos", "mix_all", "kahan"]              # must not leave rays at max_steps
 FP64_MAX_MISMATCH, FP64_MAX_RMSE = 0, 1e-9
 MAX_STEPS = 2000000
+RK45_FP64_MAX_MISMATCH, RK45_FP64_MAX_RMSE = 0, 1e-6   # GPU rk45 FP64 vs CPU rk45
 
 
 def run(cmd):
@@ -140,6 +143,51 @@ def main():
             print(f"  {'PASS' if ok else 'FAIL'} {' '.join(bad)}: exit {rc}")
             if not ok:
                 failures.append(f"{k} {' '.join(bad)}: expected exit 2, got {rc}")
+
+    # ---- RK45 (the team's final CPU integrator) ported to the GPU: include/integrators/rk45_gpu.h ----
+    print("\n== rk45: CPU build of rk45_gpu.h must be bit-identical to the CPU rk45 ==")
+    rk_ref_path = os.path.join(TMP, "rk45_cpu.bin")
+    rc, out = run([binpath("seq")] + size + ["--algo", "rk45", "--out", rk_ref_path])
+    if rc != 0:
+        sys.exit(f"seq --algo rk45 failed:\n{out}")
+    rk_ref = load(os.path.join(ROOT, rk_ref_path))
+    for al, strict in (("rk45g", True), ("rk45g_kahan", False)):
+        out_path = os.path.join(TMP, f"seq_{al}.bin")
+        rc, out = run([binpath("seq")] + size + ["--algo", al, "--out", out_path])
+        if rc != 0:
+            failures.append(f"seq --algo {al}: exit {rc}\n{out.strip()}")
+            print(f"  FAIL seq --algo {al}: exit {rc}")
+            continue
+        t = load(os.path.join(ROOT, out_path))
+        same = all((rk_ref[f] == t[f]).all() for f in ("status", "brightness", "steps", "evals"))
+        m = tol_metrics(rk_ref, t)
+        tag = ("PASS" if same else "FAIL") if strict else "INFO"
+        print(f"  {tag} seq --algo {al}: bit-identical {same}, mismatch {m['mismatch']} px, RMSE {m['rmse']:.1e}")
+        if strict and not same:
+            failures.append(f"seq --algo {al} is not bit-identical to seq --algo rk45")
+
+    print("\n== rk45 on the GPU: FP64 must classify every pixel like the CPU rk45 ==")
+    print("   (not bit-identical: FMA contraction and CUDA math functions; FP32 is reported)")
+    for k, extra in [("cuda_naive", ["--rows-per-launch", "32"]),
+                     ("cuda_sched", ["--mode", "persistent", "--launch-ms", "0", "--items", "7"])]:
+        for prec, al in (("fp64", "rk45"), ("fp32", "rk45"), ("fp32", "rk45_kahan")):
+            name = f"{k} {prec} --algo {al}"
+            out_path = os.path.join(TMP, f"{k}_{prec}_{al}.bin")
+            rc, out = run([binpath(k)] + size + ["--precision", prec, "--algo", al, "--block", "8x8",
+                                                 "--out", out_path] + extra)
+            if rc != 0:
+                failures.append(f"{name}: exit {rc}\n{out.strip()}")
+                print(f"  FAIL {name}: exit {rc}")
+                continue
+            t = load(os.path.join(ROOT, out_path))
+            m = tol_metrics(rk_ref, t)
+            failed = int(np.isnan(t["h_rel"]).sum())
+            ok = prec != "fp64" or (m["mismatch"] <= RK45_FP64_MAX_MISMATCH and m["rmse"] <= RK45_FP64_MAX_RMSE)
+            tag = ("PASS" if ok else "FAIL") if prec == "fp64" else "INFO"
+            print(f"  {tag} {name}: mismatch {m['mismatch']} px, RMSE {m['rmse']:.1e}, max err {m['max_err']:.1e}, "
+                  f"failed rays {failed}, steps {m['steps']} vs CPU {int(rk_ref['steps'].sum())}")
+            if not ok:
+                failures.append(f"{name}: mismatch {m['mismatch']} px, RMSE {m['rmse']:.3e}")
 
     print()
     if failures:

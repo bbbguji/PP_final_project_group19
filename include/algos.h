@@ -11,6 +11,7 @@
 
 #include "integrators/mixed_rk4.h"
 #include "integrators/original_rk4.h"
+#include "integrators/rk45_gpu.h"
 #include "trace.h"
 #ifndef __CUDACC__
 #include "integrators/rk45.h"
@@ -38,6 +39,15 @@ struct RK45Tag {
 };
 #endif
 
+// rk45_gpu.h: the same V4 integrator for CPU and GPU, FP64 or FP32 (Kahan: compensated update).
+template <bool Kahan>
+struct RK45GTag {
+    template <typename Real>
+    static KERR_HD PixelResult trace(int x, int y, int W, int H, const Params& P) {
+        return rk45g::trace<Real, Kahan>(x, y, W, H, P);
+    }
+};
+
 // X(name-string, Integrator-template)
 #define KERR_FOR_EACH_ALGO(X)       \
     X("original", OriginalRK4)      \
@@ -55,7 +65,12 @@ bool with_algo(const std::string& name, F&& f) {
     KERR_FOR_EACH_ALGO(KERR_ALGO_CASE)
 #undef KERR_ALGO_CASE
 #ifndef __CUDACC__
-    if (name == "rk45") { f(RK45Tag{}); return true; }
+    if (name == "rk45") { f(RK45Tag{}); return true; }          // CPU: the team's rk45.h
+    if (name == "rk45g") { f(RK45GTag<false>{}); return true; } // CPU build of rk45_gpu.h (check)
+    if (name == "rk45g_kahan") { f(RK45GTag<true>{}); return true; }
+#else
+    if (name == "rk45") { f(RK45GTag<false>{}); return true; }  // GPU: rk45_gpu.h
+    if (name == "rk45_kahan") { f(RK45GTag<true>{}); return true; }
 #endif
     return false;
 }
@@ -64,7 +79,9 @@ inline const char* algo_list() {
 #define KERR_ALGO_NAME(str, I) str " "
     return KERR_FOR_EACH_ALGO(KERR_ALGO_NAME)
 #ifndef __CUDACC__
-        "rk45 "
+        "rk45 rk45g rk45g_kahan "
+#else
+        "rk45 rk45_kahan "
 #endif
         ;
 #undef KERR_ALGO_NAME
