@@ -20,6 +20,8 @@ What it does
        meta.json    git commit, dirty flag, CPU, GPU, power plan, compiler, size, reps, date,
                     B1 pinning and every B1 time
        *.bin        per-command outputs (only with --save-bin; not committed to git)
+     The three files are rewritten after every command, so a run that is interrupted or aborted
+     keeps every finished command; meta.json then has "complete": false and "cmds_done" < "cmds_total".
 
 Every program prints one line  "RESULT key=value ..."  which is what we parse.
 """
@@ -74,6 +76,29 @@ def machine_meta():
     meta["git_dirty"] = bool(sh(["git", "status", "--porcelain", "--untracked-files=no"]))
     return meta
 
+def config_name(prog, args):
+    parts = [prog]
+
+    fields = [
+        ("--threads", "t"),
+        ("--unit", ""),
+        ("--sched", ""),
+        ("--chunk", "c"),
+        ("--p-chunk", "pc"),
+        ("--e-chunk", "ec"),
+        ("--tile", "tile"),
+        ("--p-cores", "p"),
+        ("--e-cores", "e"),
+        ("--algo", ""),
+    ]
+
+    for flag, prefix in fields:
+        if flag in args:
+            value = args[args.index(flag) + 1]
+            parts.append(prefix + value)
+
+    return "_".join(parts)
+
 
 def pin_to_cpu(proc, cpu):
     """Restrict a just-started process to one logical CPU (it may run elsewhere for its first
@@ -104,6 +129,18 @@ def run(cmd, cpu=None):
     sys.exit(f"no RESULT line from: {' '.join(cmd)}")
 
 
+def write_outputs(outdir, runs, summary, meta):
+    """(Re)write runs.csv, summary.csv and meta.json with everything measured so far."""
+    for name, rows in (("runs.csv", runs), ("summary.csv", summary)):
+        keys = list(dict.fromkeys(k for r in rows for k in r))
+        with open(os.path.join(ROOT, outdir, name), "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=keys)
+            w.writeheader()
+            w.writerows(rows)
+    with open(os.path.join(ROOT, outdir, "meta.json"), "w") as f:
+        json.dump(meta, f, indent=2, ensure_ascii=False)
+
+
 def exe(prog):
     path = os.path.join("bin", prog + EXE)
     if not os.path.exists(os.path.join(ROOT, path)):
@@ -127,6 +164,7 @@ def main():
     ap.add_argument("--seq-reps", type=int, default=None, help="timed B1 runs (default: same as --reps)")
     ap.add_argument("--seq-warmup", type=int, default=1,
                     help="untimed B1 warm-up runs (default 1; 0 for very long runs such as 3840x2160)")
+    ap.add_argument("--thread-csv", action="store_true", help="save per-thread statistics for OpenMP runs")
     a = ap.parse_args()
 
     if a.list or not a.plan:
@@ -138,7 +176,11 @@ def main():
 
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M")
     outdir = os.path.join("results", a.plan, f"{stamp}_{a.label}")
-    os.makedirs(os.path.join(ROOT, outdir), exist_ok=True)
+    k = 2
+    while os.path.exists(os.path.join(ROOT, outdir)):   # two runs started in the same minute
+        outdir = os.path.join("results", a.plan, f"{stamp}_{a.label}_{k}")
+        k += 1
+    os.makedirs(os.path.join(ROOT, outdir))
     size = ["--w", str(a.w), "--h", str(a.h)]
     keep_bin = a.save_bin or a.check
 
@@ -170,18 +212,38 @@ def main():
         meta.update(t_seq=t_seq, t_seq_runs=seq_times, seq_cpu=cpu, seq_warmup=a.seq_warmup)
 
     runs, summary = [], []
+    meta.update(complete=False, cmds_total=len(PLANS[a.plan](a.w, a.h)), cmds_done=0)
+    write_outputs(outdir, runs, summary, meta)
     for i, cmd in enumerate(PLANS[a.plan](a.w, a.h)):
         prog, args = cmd[0], cmd[1:]
+        name = config_name(prog, args)
         base = [exe(prog)] + size + args
         run(base)  # warm-up
         times, last = [], None
         for rep in range(a.reps):
             extra = ["--out", os.path.join(outdir, f"cmd{i:02d}.bin")] if (keep_bin and rep == a.reps - 1) else []
+            if a.thread_csv and prog == "omp": extra += ["--thread-csv", os.path.join(outdir, f"{name}_rep{rep}_threads.csv")]
             last = run(base + extra)
             last.update(cmd_id=i, rep=rep, cmd=" ".join([prog] + args))
             runs.append(dict(last))
             times.append(float(last["time"]))
         med = statistics.median(times)
+        if a.thread_csv and prog == "omp":
+                median_rep = min(range(a.reps),
+                     key=lambda r: abs(times[r] - med))
+
+                for rep in range(a.reps):
+                    path = os.path.join(
+                        ROOT, outdir, f"{name}_rep{rep}_threads.csv"
+                    )
+
+                    if rep == median_rep:
+                        os.replace(
+                            path,
+                            os.path.join(ROOT, outdir, f"{name}_threads.csv")
+                        )
+                    else:
+                        os.remove(path)
         row = dict(last)
         row.pop("rep", None)
         row.update(time_median=f"{med:.6f}", time_min=f"{min(times):.6f}", time_max=f"{max(times):.6f}",
@@ -199,14 +261,11 @@ def main():
             if strict and v.returncode != 0:
                 sys.exit("ABORT: a CPU program with --algo original is not bit-identical to B1")
 
-    for name, rows in (("runs.csv", runs), ("summary.csv", summary)):
-        keys = list(dict.fromkeys(k for r in rows for k in r))
-        with open(os.path.join(ROOT, outdir, name), "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=keys)
-            w.writeheader()
-            w.writerows(rows)
-    with open(os.path.join(ROOT, outdir, "meta.json"), "w") as f:
-        json.dump(meta, f, indent=2, ensure_ascii=False)
+        meta["cmds_done"] = i + 1
+        write_outputs(outdir, runs, summary, meta)   # after every command: an interrupted run keeps its results
+
+    meta["complete"] = True
+    write_outputs(outdir, runs, summary, meta)
     if not a.save_bin:
         for fn in os.listdir(os.path.join(ROOT, outdir)):
             if fn.endswith(".bin"):

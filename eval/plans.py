@@ -19,12 +19,172 @@ def baseline_cpu(W, H):
 
 
 def omp_sweep(W, H):
-    """Work unit x schedule x chunk x threads (CPU-scheduling member, starting point)."""
-    units = [("row", "static", 0), ("row", "static", 1), ("row", "dynamic", 10), ("row", "dynamic", 1),
-             ("row", "guided", 1), ("pixel", "dynamic", 1), ("pixel", "dynamic", 16), ("pixel", "dynamic", 64),
-             ("tile", "dynamic", 1)]
-    return [["omp", "--threads", str(t), "--unit", u, "--sched", s, "--chunk", str(c)]
-            for t in THREADS for (u, s, c) in units]
+    """Work unit x schedule x chunk x tile size x threads."""
+
+    row = {
+        "static":  [0, 1, 2, 4, 8, 16],
+        "dynamic": [0, 1, 2, 4, 8, 16],
+        "guided":  [1, 2, 4],
+    }
+
+    pixel = {
+        "static":  [1, 2, 4, 8, 16, 64],
+        "dynamic": [1, 2, 4, 8, 16, 64],
+        "guided":  [1, 4, 16, 64],
+    }
+
+    tile = {
+        "static":  [1, 2, 4, 8],
+        "dynamic": [1, 2, 4, 8],
+        "guided":  [1, 2, 4, 8],
+    }
+
+
+    cmds = []
+
+    # threads
+    for t in THREADS:
+        cmds.append(["omp","--threads", str(t),"--unit", "row","--sched", "dynamic", "--chunk", "4"])
+
+    # Row and pixel
+    for u, schedules in [("row", row), ("pixel", pixel)]:
+        for s, chunks in schedules.items():
+            for c in chunks:
+                cmds.append(["omp", "--threads", "12", "--unit", u, "--sched", s,"--chunk", str(c)])
+
+    # Tile
+    for u, schedules in [("tile", tile)]:
+        for s, chunks in schedules.items():
+            for c in chunks:
+                cmds.append(["omp", "--threads", "12", "--unit", "tile", "--sched", s, "--tile", str(c)])
+
+    return cmds
+
+def core_speed(W, H):
+    """P-core x E-core."""
+    cores = [
+        (6, 0),  # all p-core
+        (12, 0), # all p-core hyperthreading
+        (6, 4),  # all core 
+        (10, 0), # hyperthreading comparison
+        (0, 4),  # all e-core
+        (12, 4)  # all core hyperthreading
+    ]
+
+    return [["omp", "--threads", str(p+e), "--p-cores", str(p), "--e-cores", str(e), "--unit", "tile", "--sched", "dynamic", "--tile", "2", "--chunk", "1"]
+        for (p, e) in cores]
+
+def weighted_dynamic(W, H):
+    """Heterogeneity-aware scheduling with fine-grained tiles."""
+
+    cmds = []
+
+    cores = [(12, 4)]
+
+    native_chunks = [1, 4, 16, 64, 256]
+
+    weighted_chunks = [
+        (1, 1),
+
+        (4, 4),
+        (4, 2),
+        (4, 1),
+
+        (16, 16),
+        (16, 8),
+        (16, 4),
+
+        (64, 64),
+        (64, 32),
+        (64, 16),
+
+        (256, 256),
+        (256, 128),
+        (256, 64),
+    ]
+
+    for p, e in cores:
+        base = [
+            "omp",
+            "--threads", str(p + e),
+            "--p-cores", str(p),
+            "--e-cores", str(e),
+            "--pin-threads",
+            "--unit", "tile",
+            "--tile", "4",
+        ]
+
+        # OpenMP native dynamic baseline
+        for c in native_chunks:
+            cmds.append(base + [
+                "--sched", "dynamic",
+                "--chunk", str(c),
+            ])
+
+        # Custom dynamic / weighted dynamic
+        for pc, ec in weighted_chunks:
+            cmds.append(base + [
+                "--sched", "weighted_dynamic",
+                "--p-chunk", str(pc),
+                "--e-chunk", str(ec),
+            ])
+
+    return cmds
+
+def rk45_scaling(W, H):
+    """Thread scalability of the RK45 algorithm."""
+
+    cmds = []
+
+    for t in THREADS:
+        cmds.append([
+            "omp",
+            "--algo", "rk45",
+            "--threads", str(t),
+            "--unit", "row",
+            "--sched", "dynamic",
+            "--chunk", "4",
+        ])
+
+    return cmds
+
+def cpu_final_speedup(W, H):
+    """Final performance comparison of CPU optimizations."""
+
+    cmds = []
+
+    for algo in ["original", "rk45"]:
+        base = [
+            "omp",
+            "--algo", algo,
+            "--threads", "16",
+            "--unit", "row",
+        ]
+
+        # Original OpenMP scheduling
+        cmds.append(base + [
+            "--sched", "dynamic",
+            "--chunk", "10",
+        ])
+
+        # Chunk size optimization
+        cmds.append(base + [
+            "--sched", "dynamic",
+            "--chunk", "4",
+        ])
+
+        # Weighted dynamic scheduling
+        cmds.append(base + [
+            "--p-cores", "12",
+            "--e-cores", "4",
+            "--pin-threads",
+            "--sched", "weighted_dynamic",
+            "--p-chunk", "8",
+            "--e-chunk", "3",
+        ])
+
+    return cmds
+        
 
 
 def gpu_naive(W, H):
@@ -88,6 +248,10 @@ def gpu_sched_fp64(W, H):
 PLANS = {
     "baseline_cpu": baseline_cpu,
     "omp_sweep": omp_sweep,
+    "core_speed": core_speed, 
+    "weighted_dynamic": weighted_dynamic,
+    "rk45_scaling": rk45_scaling,
+    "cpu_final_speedup": cpu_final_speedup,
     "gpu_naive": gpu_naive,
     "algo_accuracy": algo_accuracy,
     "gpu_precision": gpu_precision,

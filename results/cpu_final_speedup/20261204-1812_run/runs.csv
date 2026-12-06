@@ -1,0 +1,31 @@
+prog,label,algo,W,H,threads,p_cores,e_cores,sched,chunk,unit,tile,p_chunk,e_chunk,pin_threads,time,steps,evals,max_busy,imbalance,overhead,cmd_id,rep,cmd
+omp,,original,1200,675,16,0,0,dynamic,10,row,8,8,3,0,20.350942,966511161,3866044644,20.350855,1.0697,0.000088,0,0,omp --algo original --threads 16 --unit row --sched dynamic --chunk 10
+omp,,original,1200,675,16,0,0,dynamic,10,row,8,8,3,0,20.408279,966511161,3866044644,20.402242,1.0699,0.006037,0,1,omp --algo original --threads 16 --unit row --sched dynamic --chunk 10
+omp,,original,1200,675,16,0,0,dynamic,10,row,8,8,3,0,20.439924,966511161,3866044644,20.439838,1.0721,0.000085,0,2,omp --algo original --threads 16 --unit row --sched dynamic --chunk 10
+omp,,original,1200,675,16,0,0,dynamic,10,row,8,8,3,0,20.450254,966511161,3866044644,20.442942,1.0713,0.007312,0,3,omp --algo original --threads 16 --unit row --sched dynamic --chunk 10
+omp,,original,1200,675,16,0,0,dynamic,10,row,8,8,3,0,20.361686,966511161,3866044644,20.357753,1.0669,0.003932,0,4,omp --algo original --threads 16 --unit row --sched dynamic --chunk 10
+omp,,original,1200,675,16,0,0,dynamic,4,row,8,8,3,0,19.552169,966511161,3866044644,19.552094,1.0189,0.000075,1,0,omp --algo original --threads 16 --unit row --sched dynamic --chunk 4
+omp,,original,1200,675,16,0,0,dynamic,4,row,8,8,3,0,19.522208,966511161,3866044644,19.518704,1.0161,0.003504,1,1,omp --algo original --threads 16 --unit row --sched dynamic --chunk 4
+omp,,original,1200,675,16,0,0,dynamic,4,row,8,8,3,0,19.549008,966511161,3866044644,19.544787,1.0200,0.004222,1,2,omp --algo original --threads 16 --unit row --sched dynamic --chunk 4
+omp,,original,1200,675,16,0,0,dynamic,4,row,8,8,3,0,19.546200,966511161,3866044644,19.540650,1.0184,0.005550,1,3,omp --algo original --threads 16 --unit row --sched dynamic --chunk 4
+omp,,original,1200,675,16,0,0,dynamic,4,row,8,8,3,0,19.529121,966511161,3866044644,19.519816,1.0157,0.009305,1,4,omp --algo original --threads 16 --unit row --sched dynamic --chunk 4
+omp,,original,1200,675,16,12,4,weighted_dynamic,1,row,8,8,3,1,20.564658,966511161,3866044644,20.564348,1.0667,0.000310,2,0,omp --algo original --threads 16 --unit row --p-cores 12 --e-cores 4 --pin-threads --sched weighted_dynamic --p-chunk 8 --e-chunk 3
+omp,,original,1200,675,16,12,4,weighted_dynamic,1,row,8,8,3,1,20.370879,966511161,3866044644,20.370559,1.0644,0.000320,2,1,omp --algo original --threads 16 --unit row --p-cores 12 --e-cores 4 --pin-threads --sched weighted_dynamic --p-chunk 8 --e-chunk 3
+omp,,original,1200,675,16,12,4,weighted_dynamic,1,row,8,8,3,1,20.353518,966511161,3866044644,20.353152,1.0629,0.000366,2,2,omp --algo original --threads 16 --unit row --p-cores 12 --e-cores 4 --pin-threads --sched weighted_dynamic --p-chunk 8 --e-chunk 3
+omp,,original,1200,675,16,12,4,weighted_dynamic,1,row,8,8,3,1,20.363951,966511161,3866044644,20.363585,1.0630,0.000366,2,3,omp --algo original --threads 16 --unit row --p-cores 12 --e-cores 4 --pin-threads --sched weighted_dynamic --p-chunk 8 --e-chunk 3
+omp,,original,1200,675,16,12,4,weighted_dynamic,1,row,8,8,3,1,20.392907,966511161,3866044644,20.392682,1.0649,0.000226,2,4,omp --algo original --threads 16 --unit row --p-cores 12 --e-cores 4 --pin-threads --sched weighted_dynamic --p-chunk 8 --e-chunk 3
+omp,,rk45,1200,675,16,0,0,dynamic,10,row,8,8,3,0,4.783579,81827453,618921378,4.779602,1.0602,0.003976,3,0,omp --algo rk45 --threads 16 --unit row --sched dynamic --chunk 10
+omp,,rk45,1200,675,16,0,0,dynamic,10,row,8,8,3,0,4.846367,81827453,618921378,4.780829,1.0619,0.065538,3,1,omp --algo rk45 --threads 16 --unit row --sched dynamic --chunk 10
+omp,,rk45,1200,675,16,0,0,dynamic,10,row,8,8,3,0,4.820015,81827453,618921378,4.806796,1.0590,0.013218,3,2,omp --algo rk45 --threads 16 --unit row --sched dynamic --chunk 10
+omp,,rk45,1200,675,16,0,0,dynamic,10,row,8,8,3,0,4.808481,81827453,618921378,4.801035,1.0627,0.007445,3,3,omp --algo rk45 --threads 16 --unit row --sched dynamic --chunk 10
+omp,,rk45,1200,675,16,0,0,dynamic,10,row,8,8,3,0,4.801887,81827453,618921378,4.797777,1.0584,0.004109,3,4,omp --algo rk45 --threads 16 --unit row --sched dynamic --chunk 10
+omp,,rk45,1200,675,16,0,0,dynamic,4,row,8,8,3,0,4.694379,81827453,618921378,4.690598,1.0214,0.003781,4,0,omp --algo rk45 --threads 16 --unit row --sched dynamic --chunk 4
+omp,,rk45,1200,675,16,0,0,dynamic,4,row,8,8,3,0,4.673158,81827453,618921378,4.664154,1.0231,0.009005,4,1,omp --algo rk45 --threads 16 --unit row --sched dynamic --chunk 4
+omp,,rk45,1200,675,16,0,0,dynamic,4,row,8,8,3,0,4.676815,81827453,618921378,4.675010,1.0268,0.001805,4,2,omp --algo rk45 --threads 16 --unit row --sched dynamic --chunk 4
+omp,,rk45,1200,675,16,0,0,dynamic,4,row,8,8,3,0,4.688923,81827453,618921378,4.679907,1.0237,0.009016,4,3,omp --algo rk45 --threads 16 --unit row --sched dynamic --chunk 4
+omp,,rk45,1200,675,16,0,0,dynamic,4,row,8,8,3,0,4.672604,81827453,618921378,4.670832,1.0221,0.001771,4,4,omp --algo rk45 --threads 16 --unit row --sched dynamic --chunk 4
+omp,,rk45,1200,675,16,12,4,weighted_dynamic,1,row,8,8,3,1,4.793539,81827453,618921378,4.793290,1.0572,0.000249,5,0,omp --algo rk45 --threads 16 --unit row --p-cores 12 --e-cores 4 --pin-threads --sched weighted_dynamic --p-chunk 8 --e-chunk 3
+omp,,rk45,1200,675,16,12,4,weighted_dynamic,1,row,8,8,3,1,4.760485,81827453,618921378,4.733951,1.0455,0.026534,5,1,omp --algo rk45 --threads 16 --unit row --p-cores 12 --e-cores 4 --pin-threads --sched weighted_dynamic --p-chunk 8 --e-chunk 3
+omp,,rk45,1200,675,16,12,4,weighted_dynamic,1,row,8,8,3,1,4.719665,81827453,618921378,4.719392,1.0445,0.000273,5,2,omp --algo rk45 --threads 16 --unit row --p-cores 12 --e-cores 4 --pin-threads --sched weighted_dynamic --p-chunk 8 --e-chunk 3
+omp,,rk45,1200,675,16,12,4,weighted_dynamic,1,row,8,8,3,1,4.732870,81827453,618921378,4.732446,1.0478,0.000424,5,3,omp --algo rk45 --threads 16 --unit row --p-cores 12 --e-cores 4 --pin-threads --sched weighted_dynamic --p-chunk 8 --e-chunk 3
+omp,,rk45,1200,675,16,12,4,weighted_dynamic,1,row,8,8,3,1,4.724366,81827453,618921378,4.724075,1.0455,0.000291,5,4,omp --algo rk45 --threads 16 --unit row --p-cores 12 --e-cores 4 --pin-threads --sched weighted_dynamic --p-chunk 8 --e-chunk 3

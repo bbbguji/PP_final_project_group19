@@ -4,6 +4,7 @@
 //   1. write include/integrators/<name>.h (interface: see original_rk4.h)
 //   2. #include it below and add ONE line to KERR_FOR_EACH_ALGO
 // Every program (seq, omp, cuda) then accepts --algo <name> automatically.
+// RK45 is a separate CPU-only tag because it uses a reduced state.
 #pragma once
 
 #include <string>
@@ -11,7 +12,9 @@
 #include "integrators/mixed_rk4.h"
 #include "integrators/original_rk4.h"
 #include "trace.h"
-// #include "integrators/your_new_method.h"
+#ifndef __CUDACC__
+#include "integrators/rk45.h"
+#endif
 
 namespace kerr {
 
@@ -23,6 +26,17 @@ struct AlgoTag {
         return trace_pixel<Real, I>(x, y, W, H, P);
     }
 };
+
+// V4 uses its own reduced state and trace loop; CPU only.
+#ifndef __CUDACC__
+struct RK45Tag {
+    template <typename Real>
+    static PixelResult trace(int x, int y, int W, int H, const Params& P) {
+        static_assert(std::is_same<Real, double>::value, "rk45 requires FP64");
+        return rk45_detail::trace(x, y, W, H, P);
+    }
+};
+#endif
 
 // X(name-string, Integrator-template)
 #define KERR_FOR_EACH_ALGO(X)       \
@@ -40,12 +54,19 @@ bool with_algo(const std::string& name, F&& f) {
 #define KERR_ALGO_CASE(str, I) if (name == str) { f(AlgoTag<I>{}); return true; }
     KERR_FOR_EACH_ALGO(KERR_ALGO_CASE)
 #undef KERR_ALGO_CASE
+#ifndef __CUDACC__
+    if (name == "rk45") { f(RK45Tag{}); return true; }
+#endif
     return false;
 }
 
 inline const char* algo_list() {
 #define KERR_ALGO_NAME(str, I) str " "
-    return KERR_FOR_EACH_ALGO(KERR_ALGO_NAME);
+    return KERR_FOR_EACH_ALGO(KERR_ALGO_NAME)
+#ifndef __CUDACC__
+        "rk45 "
+#endif
+        ;
 #undef KERR_ALGO_NAME
 }
 

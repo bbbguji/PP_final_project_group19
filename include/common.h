@@ -22,7 +22,12 @@ struct Args {
     std::string label;              // free-form tag echoed in the RESULT line
     // OpenMP
     int threads = 0;                // 0 = OpenMP default
-    std::string sched = "dynamic";  // static | dynamic | guided
+    int p_cores = 0;    // 0 = unspecified
+    int e_cores = 0;    // 0 = unspecified
+    std::string sched = "dynamic";  // static | dynamic | guided | weighted shceduling
+    int p_chunk = 8;
+    int e_chunk = 3;
+    bool pin_threads = false;
     int chunk = 1;                  // <= 0 : implementation default
     std::string unit = "row";       // row | pixel | tile
     int tile = 8;                   // tile edge when unit == tile
@@ -42,7 +47,9 @@ struct Args {
 inline void usage(const char* prog) {
     std::fprintf(stderr,
         "usage: %s [--w W] [--h H] [--algo NAME] [--out file.bin] [--label text]\n"
-        "  OpenMP: [--threads N] [--sched static|dynamic|guided] [--chunk C]\n"
+        "  OpenMP: [--threads N] [--sched static|dynamic|guided|weighted_dynamic] [--chunk C]\n"
+        "          [--p-cores P --e-cores E] [--pin-threads]\n"
+        "          [--p-chunk C --e-chunk C]\n"
         "          [--unit row|pixel|tile] [--tile T] [--thread-csv file.csv]\n"
         "  CUDA  : [--precision fp64|fp32] [--block BXxBY] [--rows-per-launch R]\n"
         "  sched : [--mode bands|persistent] [--launch-ms T] [--items N] [--work WxH] [--fetch warp|block]\n", prog);
@@ -62,7 +69,12 @@ inline Args parse_args(int argc, char** argv) {
         else if (!std::strcmp(k, "--out"))             a.out = need(k);
         else if (!std::strcmp(k, "--label"))           a.label = need(k);
         else if (!std::strcmp(k, "--threads"))         a.threads = std::atoi(need(k));
+        else if (!std::strcmp(k, "--p-cores"))         a.p_cores = std::atoi(need(k)); 
+        else if (!std::strcmp(k, "--e-cores"))         a.e_cores = std::atoi(need(k)); 
         else if (!std::strcmp(k, "--sched"))           a.sched = need(k);
+        else if (!std::strcmp(k, "--p-chunk"))         a.p_chunk = std::atoi(need(k));
+        else if (!std::strcmp(k, "--e-chunk"))         a.e_chunk = std::atoi(need(k));
+        else if (!std::strcmp(k, "--pin-threads"))     a.pin_threads = true;
         else if (!std::strcmp(k, "--chunk"))           a.chunk = std::atoi(need(k));
         else if (!std::strcmp(k, "--unit"))            a.unit = need(k);
         else if (!std::strcmp(k, "--tile"))            a.tile = std::atoi(need(k));
