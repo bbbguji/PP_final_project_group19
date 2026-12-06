@@ -50,13 +50,13 @@ def omp_sweep(W, H):
     for u, schedules in [("row", row), ("pixel", pixel)]:
         for s, chunks in schedules.items():
             for c in chunks:
-                cmds.append(["omp", "--threads", "12", "--unit", u, "--sched", s,"--chunk", str(c)])
+                cmds.append(["omp", "--threads", "16", "--unit", u, "--sched", s,"--chunk", str(c)])
 
     # Tile
     for u, schedules in [("tile", tile)]:
         for s, chunks in schedules.items():
             for c in chunks:
-                cmds.append(["omp", "--threads", "12", "--unit", "tile", "--sched", s, "--tile", str(c)])
+                cmds.append(["omp", "--threads", "16", "--unit", "tile", "--sched", s, "--tile", str(c)])
 
     return cmds
 
