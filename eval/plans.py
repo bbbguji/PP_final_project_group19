@@ -245,6 +245,32 @@ def gpu_sched_fp64(W, H):
     return gpu_sched(W, H, "fp64", "original")
 
 
+def gpu_rk45(W, H):
+    """GPU on the team's final integrator (rk45): FP64/FP32, Kahan, FP32 tolerances, scheduling."""
+    nb = ["cuda_naive", "--algo", "rk45", "--block", "8x8"]
+    band = ["--rows-per-launch", band_rows(W)]
+    one = ["--rows-per-launch", "0"]
+    t7 = ["--atol", "1e-7"]
+    t6 = ["--atol", "1e-6"]
+    pers = ["cuda_sched", "--algo", "rk45", "--block", "8x8", "--mode", "persistent",
+            "--fetch", "warp", "--work", "8x4", "--launch-ms", "1000"]
+    return [
+        nb + ["--precision", "fp64"] + band,                       # 1. first results
+        nb + ["--precision", "fp64"] + one,
+        nb + ["--precision", "fp32"] + band,
+        nb + ["--precision", "fp32"] + one,
+        ["cuda_naive", "--algo", "rk45_kahan", "--block", "8x8", "--precision", "fp32"] + one,   # 2. Kahan
+        nb + ["--precision", "fp32"] + one + t7,                   # 3. tolerance matched to FP32
+        nb + ["--precision", "fp32"] + one + t6,
+        nb + ["--precision", "fp64"] + one + t7,                   #    same tolerance in FP64 (fair)
+        nb + ["--precision", "fp32"] + band + t7,
+        pers + ["--precision", "fp64"],                            # 4. scheduling
+        pers + ["--precision", "fp32"],
+        pers + ["--precision", "fp32"] + t7,
+        pers + ["--precision", "fp64"] + t7,
+    ]
+
+
 PLANS = {
     "baseline_cpu": baseline_cpu,
     "omp_sweep": omp_sweep,
@@ -258,4 +284,5 @@ PLANS = {
     "gpu_sizes": gpu_sizes,
     "gpu_sched": gpu_sched,
     "gpu_sched_fp64": gpu_sched_fp64,
+    "gpu_rk45": gpu_rk45,
 }
