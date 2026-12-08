@@ -68,8 +68,8 @@ def homogeneous_sweep(W, H):
     base = [
         "omp",
         "--algo", "original",
-        "--threads", "6",
-        "--p-cores", "6",
+        "--threads", "12",
+        "--p-cores", "12",
         "--e-cores", "0",
         "--pin-threads",
     ]
