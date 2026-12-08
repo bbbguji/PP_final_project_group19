@@ -6,7 +6,7 @@ Add your own plan here (one function + one entry in PLANS) instead of writing ne
 so every result in results/ is produced the same way.
 """
 
-THREADS = [1, 2, 4, 6, 8, 12, 16]
+THREADS = [1, 2, 4, 6, 8, 10, 12, 14, 16]
 
 
 def baseline_cpu(W, H):
@@ -230,8 +230,6 @@ def rk45_scaling(W, H):
         cmds.append([
             "omp",
             "--algo", "rk45",
-            "--p-cores", "12",
-            "--e-cores", "4",
             "--threads", str(t),
             "--unit", "row",
             "--sched", "dynamic",
@@ -248,13 +246,23 @@ def cpu_final_speedup(W, H):
     for t in THREADS:
         cmds.append([
             "omp",
-            "--algo", "rk45",
+            "--algo", "original",
             "--threads", str(t),
             "--unit", "pixel",
             "--sched", "dynamic",
             "--chunk", "1",
         ])
 
+    for t in THREADS:
+        cmds.append([
+            "omp",
+            "--algo", "rk45",
+            "--threads", str(t),
+            "--unit", "pixel",
+            "--sched", "dynamic",
+            "--chunk", "1",
+        ])
+    
     return cmds
         
 
