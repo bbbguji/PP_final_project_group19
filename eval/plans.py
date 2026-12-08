@@ -60,6 +60,32 @@ def omp_sweep(W, H):
 
     return cmds
 
+def homogeneous_sweep(W, H):
+    """Work granularity analysis on homogeneous cores."""
+
+    cmds = []
+
+    base = [
+        "omp",
+        "--algo", "original",
+        "--threads", "6",
+        "--p-cores", "6",
+        "--e-cores", "0",
+        "--pin-threads",
+    ]
+
+    for sched in ["static", "dynamic"]:
+
+        # Row
+        for c in [1, 2, 4, 8, 16]:
+            cmds.append(base + [
+                "--unit", "row",
+                "--sched", sched,
+                "--chunk", str(c),
+            ])
+
+    return cmds
+
 def core_speed(W, H):
     """P-core x E-core."""
     cores = [
@@ -267,6 +293,7 @@ def algo_accuracy(W, H):
 PLANS = {
     "baseline_cpu": baseline_cpu,
     "omp_sweep": omp_sweep,
+    "homogeneous_sweep": homogeneous_sweep,
     "core_speed": core_speed, 
     "weighted_dynamic": weighted_dynamic,
     "weighted_dynamic_pixel": weighted_dynamic_pixel,
