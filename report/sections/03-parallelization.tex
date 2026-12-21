@@ -1,0 +1,68 @@
+\section{How Parallelization Is Done}
+\label{sec:par}
+
+\paragraph{Decomposition.}
+A ray reads only the camera parameters and its own pixel coordinates, and writes only its own result,
+so the image is an embarrassingly parallel set of 810{,}000 independent tasks with no data dependence and no shared writes.
+Inside a ray, every RK step depends on the previous one, so we do not split a ray.
+The real problem is \emph{load balance}: task costs differ by up to 39\x{} (Figure~\ref{fig:costmap}), the expensive tasks are spatially clustered, and on our CPU the workers themselves run at different speeds.
+Both versions therefore focus on how tasks are grouped and handed out.
+
+\subsection{CPU: OpenMP on hybrid cores}
+\label{sec:par-cpu}
+
+\paragraph{Work items and schedules.}
+The OpenMP version loops over \emph{work items} with \texttt{schedule(runtime)}, so one binary covers all combinations:
+a work item is a row (1{,}200 pixels), a single pixel, or a $T\times T$ tile;
+the schedule is \texttt{static}, \texttt{dynamic} or \texttt{guided}; and the chunk size is a parameter.
+Rows are the original program's choice; tiles keep neighbouring (similarly expensive) rays together while staying small.
+Because only the assignment of pixels to threads changes, every CPU variant of the RK4 code must produce a result that is bit-for-bit identical to the original program, which we check for every run.
+
+\paragraph{Hybrid cores and pinning.}
+The Intel i5-12600K has 6 performance cores (P-cores) with two SMT threads each (logical CPUs 0--11) and 4 efficiency cores (E-cores, logical CPUs 12--15) without SMT.
+An E-core is much slower than a P-core: B1 takes 2.4\x{} longer when pinned to an E-core than to a P-core.
+Without pinning, the operating system may move threads between core types, which makes a thread's speed unpredictable.
+We therefore optionally pin thread $i<12$ to a P-core logical CPU and the remaining threads to E-cores (\texttt{SetThreadAffinityMask}).
+
+\paragraph{Weighted dynamic scheduling.}
+Dynamic scheduling balances work by letting fast threads take more chunks, but the last chunk can land on a slow core.
+Our \emph{weighted dynamic} scheduler replaces the OpenMP loop with a shared atomic counter:
+each thread repeatedly reserves the next chunk with \texttt{fetch\_add}, and the chunk size depends on the core type of the thread (larger on P-cores, smaller on E-cores; we test P:E ratios of 1:1, 2:1 and 4:1).
+Threads still request work as they finish, so it remains dynamic; only the tail is shaped by core speed.
+
+\paragraph{Instrumentation.}
+Each thread records its busy time, the time of its first and last work item, and the number of items and steps it processed.
+From these we compute the load imbalance (maximum over mean busy time),
+the \emph{E-core tail} (how long the last E-core thread runs after the last P-core thread has finished),
+and the gap between consecutive work items, which bounds the scheduling overhead.
+
+\subsection{GPU: CUDA}
+\label{sec:par-gpu}
+
+\paragraph{Basic kernel.}
+The basic kernel assigns one thread to one pixel on a 2D grid of 2D blocks.
+CUDA numbers threads with $x$ fastest, so the 32 threads of a warp in an $8\times8$ block form an $8\times4$ patch of neighbouring pixels.
+Neighbouring rays follow similar paths and need similar numbers of steps, so a square patch wastes fewer lanes than a $32\times1$ row when the warp waits for its longest ray (SIMT divergence).
+The kernel is a template on the precision (\texttt{float} or \texttt{double}), and the result array is copied back once after the kernel.
+For RK45 we wrote a GPU-friendly port of V4 (fixed-size arrays, no dynamic allocation); compiled for the CPU it runs in 4.55\,s, the same as the CPU's own RK45 (4.57\,s).
+
+\paragraph{Persistent threads.}
+The hardware already hands out blocks dynamically, so a slow block does not hold up other SMs.
+However, inside an SM a block's slot is released only when \emph{all} its warps have finished, so warps that finish early leave their slots idle, and starting each new block takes time.
+In the persistent version we launch only as many blocks as fit on the GPU at once, as reported by the CUDA occupancy API
+(FP32: 8 blocks of 64 threads per SM, $24\times8=192$ blocks; FP64: 4 per SM, 96 blocks).
+The image is split into $8\times4$ tiles (25{,}350 items), one warp-sized item each.
+In a loop, lane~0 of each warp takes the next item with \texttt{atomicAdd} on a global counter and broadcasts it with \texttt{\_\_shfl\_sync}; the warp traces the 32 pixels and fetches again until the counter passes the end.
+A warp that finishes thus starts new work immediately, without waiting for its block.
+The counter costs one atomic per 32 rays, 25{,}350 atomics per image.
+
+\paragraph{Precision.}
+The FP32 version runs the whole integrator, including \texttt{sin}/\texttt{cos}, in \texttt{float}.
+Its only change is the absolute error tolerance of the step controller, which we raise from $10^{-9}$ to $10^{-7}$ to match FP32 resolution (Section~\ref{sec:res-gpu-fp32}).
+
+\paragraph{Formula rewrite.}
+Profiling the FP32 kernel showed that the busiest unit is the XU, the special-function unit that computes reciprocals, \texttt{sin} and \texttt{cos} (Section~\ref{sec:res-gpu-profile}).
+The derivative function contained 29 divisions, and on the GPU each FP32 division needs an XU reciprocal plus several FMA instructions to correct it.
+We rewrote the derivative so that $1/\Sigma$, $1/\Delta$ and $1/\sin^2\theta$ are each computed once and all other divisions become multiplications, compute \texttt{sin} and \texttt{cos} in one \texttt{sincos} call, and reuse common subexpressions of the inverse metric.
+This leaves 4 divisions per derivative.
+The rewrite is algebraically exact, not an approximation; only the rounding order changes.

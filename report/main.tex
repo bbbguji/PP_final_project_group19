@@ -1,0 +1,65 @@
+%% Final report, Parallel Programming (Fall 2026), Group 19.
+%% Build: tectonic main.tex   (or: latexmk -pdf main.tex)
+%% Each section is its own file under sections/ so that we can edit in parallel.
+\documentclass[sigconf,9pt]{acmart}
+
+%% ---- course report, not an ACM publication: drop the ACM boilerplate ----
+\settopmatter{printacmref=false, printfolios=true}
+\setcopyright{none}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\acmConference[PP-f26]{Parallel Programming, Fall 2026}{December 2026}{Hsinchu, Taiwan}
+\acmYear{2026}
+\acmDOI{}
+\acmISBN{}
+
+\usepackage{xcolor}
+%% \todo{...} marks text that a teammate must check. Remove all of them before submitting.
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\x}{\ensuremath{\times}}
+
+\begin{document}
+
+\title{Parallelizing Kerr Black Hole Ray Tracing:\\
+Numerical Methods, Hybrid-Core CPU Scheduling, and GPU Precision}
+\subtitle{Parallel Programming (Fall 2026) Final Project, Group 19}
+
+\author{Sheng-wei Zhang}
+\affiliation{%
+  \institution{National Yang Ming Chiao Tung University}
+  \city{Hsinchu}
+  \country{Taiwan}}
+\email{112550117}
+
+\author{\todo{English name (numerical-methods member)}}
+\affiliation{%
+  \institution{National Yang Ming Chiao Tung University}
+  \city{Hsinchu}
+  \country{Taiwan}}
+\email{112550155}
+
+\author{\todo{English name (CPU member)}}
+\affiliation{%
+  \institution{National Yang Ming Chiao Tung University}
+  \city{Hsinchu}
+  \country{Taiwan}}
+\email{112550182}
+
+\input{sections/00-abstract}
+
+\keywords{ray tracing, Kerr black hole, adaptive Runge--Kutta, OpenMP, hybrid cores, CUDA, floating-point precision}
+
+\maketitle
+
+\input{sections/01-introduction}
+\input{sections/02-solution}
+\input{sections/03-parallelization}
+\input{sections/04-methodology}
+\input{sections/05-results}
+\input{sections/06-related}
+\input{sections/07-contributions}
+\input{sections/08-conclusion}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}

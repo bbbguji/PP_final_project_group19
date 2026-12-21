@@ -1,0 +1,95 @@
+\section{Proposed Solution}
+\label{sec:solution}
+
+\subsection{Problem and baseline}
+\label{sec:sol-problem}
+
+We render the shadow of a Kerr black hole with mass $M=1$ and spin $a=0.999$ in Boyer--Lindquist coordinates.
+A camera at $r=1000$ near the equatorial plane looks at the hole with a 22$^\circ$ field of view; the main image is $1200\times675$ (810{,}000 rays).
+For each pixel, the initial photon momentum is set so that the Hamiltonian $H=\tfrac12 g^{\mu\nu}p_\mu p_\nu$ is zero,
+and Hamilton's equations for the state $(r,\theta,\phi,t,p_r,p_\theta,p_\phi,p_t)$ are integrated backwards.
+A ray ends when it comes within $0.005$ of the horizon (the pixel is \emph{shadow}),
+when it passes $r=2000$ (\emph{sky}: its brightness is looked up from a striped background pattern at its final direction),
+or after $2\times10^6$ steps.
+
+The original program integrates each ray with the classical fourth-order Runge--Kutta method (RK4).
+Its step size is not controlled by the error but by a hand-written rule on the distance to the horizon and to the poles, capped at $h=5$.
+We call its sequential run \textbf{B1}; at $1200\times675$ it takes 207\,s on one P-core.
+Profiling it with gprof shows that about 60\% of the time is spent in \texttt{sin}/\texttt{cos} inside the derivative function.
+Figure~\ref{fig:costmap} shows the cost of each pixel: 1{,}193 steps on average but up to 46{,}614,
+concentrated on the photon ring and on a vertical line of rays aimed at the pole.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig/costmap.png}
+  \caption{RK4 steps per pixel in the baseline (log scale, $1200\times675$). The photon ring and the line of rays toward the pole are up to 39\x{} more expensive than the average pixel.}
+  \label{fig:costmap}
+\end{figure}
+
+\subsection{System overview}
+\label{sec:sol-overview}
+
+All versions share one pipeline:
+a \emph{camera} turns a pixel into the initial state of a ray;
+an \emph{integrator} advances the ray step by step until it terminates;
+a \emph{scheduler} decides which thread traces which pixels;
+and a \emph{result writer} stores, per pixel, the shadow/sky status, the brightness and statistics (steps, derivative evaluations, conservation error).
+The derivative, the integrators and the per-pixel trace are header-only C++ templates on the floating-point type, compiled by \texttt{g++} for the CPU and by \texttt{nvcc} for the GPU.
+Parallel versions only change the scheduler (OpenMP on the CPU, CUDA on the GPU) and, on the GPU, the precision.
+Common tools compare every result file with a reference (Section~\ref{sec:method}).
+
+\subsection{Numerical method: fewer steps per ray}
+\label{sec:sol-nm}
+
+Before parallelizing, we reduce the work itself, since any saving here multiplies with every parallel speedup.
+We built five integrators on the same derivative function (Table~\ref{tab:nm}):
+
+\begin{description}
+  \item[V0] the original RK4 with its heuristic step rule, rewritten as our baseline.
+  \item[V1] RK4 with a fixed step. A fixed $h=5$ halves the steps, but 6.19\% of the pixels get the wrong shadow/sky class; the step size must follow the error, not the position.
+  \item[V2] RK4 with \emph{step doubling}: one step of $h$ and two of $h/2$; their difference estimates the local error. The step is accepted when the weighted RMS error over $(r,\theta,\phi,p_r,p_\theta)$, normalized by $\mathrm{atol}+\mathrm{rtol}\,|y|$, is at most 1, and the next step is $h\cdot0.9\,E^{-1/5}$ (clamped). We use $\mathrm{rtol}=10^{-6}$ and $\mathrm{atol}=10^{-9}$.
+  \item[V3] the embedded Dormand--Prince RK45 pair~\cite{dormand1980} with the same controller. One set of six stages gives both a fifth- and a fourth-order solution, and the last stage is reused by the next step (FSAL), so a step costs about 6 evaluations instead of about 11.
+  \item[V4] V3 with a reduced state. $p_t$ and $p_\phi$ are conserved and $t$ feeds no other equation, so the integrated state shrinks from 8 to 5 variables.
+\end{description}
+
+Figure~\ref{fig:stepsize} shows the effect on one ray near the photon ring.
+Far from the hole spacetime is almost flat, and the adaptive method grows the step up to its limit of 100, while the original rule stays at 5.
+The ray needs 69 instead of 1{,}215 steps.
+Over the whole image (Table~\ref{tab:nm}), V4 needs 6.2\x{} fewer derivative evaluations and is 5.3\x{} faster on a single thread, with no shadow pixel changed.
+V4 is the method used by all CPU and GPU versions in the rest of this report.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig/stepsize.png}
+  \caption{Step size along one ray grazing the photon ring. The original rule caps the step at 5 even where spacetime is flat; the adaptive RK45 step follows the error estimate.}
+  \label{fig:stepsize}
+\end{figure}
+
+\begin{table}[t]
+  \caption{Integrators on the full $1200\times675$ image. Mismatch and MAE are against V0. Time: one thread pinned to a P-core.}
+  \label{tab:nm}
+  \small
+  \setlength{\tabcolsep}{3.5pt}
+  \resizebox{\columnwidth}{!}{%
+  \begin{tabular}{lrrrrr}
+    \toprule
+    & Mean steps & Deriv.\ evals & Mismatch & Bright.\ MAE & Time \\
+    \midrule
+    V0 RK4 (rule)      & 1{,}193 & 3.87\,G & 0       & 0           & 246\,s \\
+    V1 RK4 ($h=5$)     & 560     & 1.81\,G & 6.19\%  & 9.5e-2      & \todo{t} \\
+    V2 step doubling   & 102     & 1.26\,G & 0       & 4.2e-4      & 76.6\,s \\
+    V3 RK45            & 101     & 0.62\,G & 0       & 4.0e-4      & \todo{t} \\
+    V4 RK45, 5 vars    & 101     & 0.62\,G & 0       & 4.0e-4      & 46.1\,s \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\todo{numerical-methods member: fill in single-thread times for V1 and V3, or drop the column entries. numerical\_methods/Report.md lists 44.5 / 20.1 / 15.2 / 10.7 / 9.5\,s for V0--V4 but does not record the thread count; the slides use the single-thread numbers above.}
+
+\subsection{Changes since the proposal}
+\label{sec:sol-changes}
+
+The numerical method was an optional item in the proposal; it became the largest single speedup and the common base for the CPU and GPU work.
+On the CPU, the hybrid P-/E-core design of our test machine, simultaneous multithreading (SMT) and thread pinning turned out to matter more than the choice of OpenMP schedule.
+On the GPU, the question changed from ``FP32 or FP64'' to how to make FP32 work: matching the error tolerance to FP32 resolution, and profiling to find the next bottleneck.
+We dropped the SIMD ray packets on the CPU and the optional accretion disk.

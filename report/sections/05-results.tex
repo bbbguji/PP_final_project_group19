@@ -1,0 +1,241 @@
+\section{Experimental Results}
+\label{sec:results}
+
+The numerical method results are in Section~\ref{sec:sol-nm} (Table~\ref{tab:nm}); this section covers the CPU, the GPU and the overall speedup.
+
+%% =====================================================================
+\subsection{CPU scheduling}
+\label{sec:res-cpu}
+
+\paragraph{Granularity and schedule.}
+We first swept the work item (row, pixel, tile), the schedule and the chunk size with 12 threads (the P-cores only) and the original RK4.
+For every work item the best setting uses \texttt{dynamic}; \texttt{guided} comes close and \texttt{static} is usually the slowest.
+Figure~\ref{fig:cpu-gran} puts all dynamic runs on one axis, the number of pixels per chunk.
+Once a chunk holds fewer than about a hundred pixels, the unit no longer matters: the best tile setting ($2\times2$ tiles, 23.91\,s) is only 1.6\% faster than the best row setting (24.30\,s).
+What matters is the chunk size: with 16 rows per chunk the load imbalance is 6.2\%, while pixel or tile chunks bring it to almost zero.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig/cpu_granularity.png}
+  \caption{Dynamic scheduling with 12 threads (original RK4): time against the number of pixels per chunk for rows, pixels and tiles.}
+  \label{fig:cpu-gran}
+\end{figure}
+
+\paragraph{Two sources of imbalance.}
+With all 16 threads the workers are no longer equal.
+We separate two causes.
+\emph{Data imbalance} comes from the uneven cost of the pixels; \todo{CPU member: explain the 1.09\x{} data-imbalance number on slide 14 (what is divided by what)}.
+\emph{Hardware imbalance} comes from the cores: measured in RK4 steps per busy second, a P-core SMT thread is 1.9\x{} \todo{CPU member: check direction and definition} an E-core thread.
+Dynamic scheduling handles both as long as chunks are small, because a thread on a fast core simply takes more chunks.
+Coarse chunks expose the hardware imbalance at the end of the run (Figure~\ref{fig:cpu-tail}):
+with 256 tiles per chunk, the last chunk taken by an E-core finishes 1.22\,s after the last P-core thread, while with one tile per chunk this \emph{E-core tail} is only 2.3\,ms.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig/cpu_ecore_tail.png}
+  \caption{Completion of the last P-core and E-core threads (16 threads, $4\times4$ tiles, native dynamic). Coarse chunks leave E-cores working alone for 1.2\,s.}
+  \label{fig:cpu-tail}
+\end{figure}
+
+\paragraph{Weighted dynamic scheduling.}
+Figure~\ref{fig:cpu-weighted} compares native OpenMP \texttt{dynamic}, our own atomic-counter loop with equal chunks (1:1), and the weighted scheduler (2:1 and 4:1) on 12 pinned P-core threads plus 4 E-core threads.
+With 256 tiles per P-core chunk, weighting reduces the time by 4.7\% (20.53\,s to 19.55\,s), because the E-cores no longer receive a large final chunk.
+With small chunks all variants are within 0.5\%, and the fastest configuration overall is native OpenMP \texttt{dynamic} with one tile per chunk (19.11\,s).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig/cpu_weighted.png}
+  \caption{Weighted dynamic scheduling (16 pinned threads, $4\times4$ tiles, median of 5). Weights are the P:E chunk ratio. Weighting only helps when chunks are large.}
+  \label{fig:cpu-weighted}
+\end{figure}
+
+\paragraph{Scheduling overhead.}
+Why do smaller chunks not cost more?
+We measured the gap between the end of one work item and the start of the next on each thread.
+With native OpenMP at one tile per chunk, the gaps add up to only 0.0065\% of the run time; our atomic-counter loop lowers it to 0.0020\%, saving 0.85\,ms per thread out of 19\,s.
+A pixel takes about 0.27\,ms of RK4 work on one thread (215\,s for 810{,}000 pixels), so handing out work is far cheaper than the work itself and there is little to gain from coarser chunks.
+
+\paragraph{Scaling.}
+Figure~\ref{fig:cpu-scaling} shows the final CPU schedule (pixel work items, \texttt{dynamic}, chunk 1) from 1 to 16 threads.
+Original RK4 reaches 11.25\x{} on 16 threads over the one-thread run (19.09\,s versus 215.3\,s).
+Linear speedup over 16 threads is not a fair target on this CPU: beyond 6 threads, the extra threads either share a P-core through SMT or run on a slower E-core.
+The dashed line is a core-normalized ideal that accounts for the different thread speeds; at 16 threads it is 11.74\x, and we reach 96\% of it.
+With RK45, 16 threads take 4.57\,s (10.4\x{} over its own one-thread time of 47.3\,s; parallel efficiency 0.94 at 6 threads).
+RK45 is 4.2--4.6\x{} faster than RK4 at every thread count, so the numerical and the parallel speedups multiply:
+B1 207.4\,s $\rightarrow$ 19.1\,s (10.9\x) $\rightarrow$ 4.57\,s (45\x{} over B1).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig/cpu_scaling.png}
+  \caption{Speedup of OpenMP RK4 over its one-thread run (pixel work items, dynamic, chunk 1; $1200\times675$, median of 5). The dashed line is the ideal normalized by the speed of each core type.}
+  \label{fig:cpu-scaling}
+\end{figure}
+
+%% =====================================================================
+\subsection{GPU}
+\label{sec:res-gpu}
+
+Table~\ref{tab:gpu} lists every GPU step at $1200\times675$; the rest of this section explains each row.
+
+\begin{table}[t]
+  \caption{GPU versions of RK45 at $1200\times675$ (median of 5). Speedup is over the CPU final version (4.57\,s). All versions have 0 shadow pixels different from B1.}
+  \label{tab:gpu}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrrr}
+    \toprule
+    Version & FP64 & FP32 & FP32 speedup \\
+    \midrule
+    Basic kernel, $\mathrm{atol}=10^{-9}$     & 2.16\,s & 0.244\,s  & 19\x \\
+    + $\mathrm{atol}=10^{-7}$                  & 1.95\,s & 0.084\,s  & 55\x \\
+    + persistent threads                       & 1.96\,s & 0.076\,s  & 60\x \\
+    + formula rewrite (final)                  & 1.16\,s & 0.0334\,s & 137\x \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{FP64 is limited by the hardware.}
+Ported as is, the FP64 kernel takes 2.16\,s, only 2.1\x{} faster than the 16-thread CPU, with the same result as the CPU (0 shadow pixels different, RMSE $1.3\times10^{-3}$ against B1).
+The reason is the hardware: the RTX 4060 has 2 FP64 units per SM, and its FP64 rate is 1/64 of FP32~\cite{nvidia-ada}.
+With a multiply-add microbenchmark we measured 219\,GFLOPS in FP64 and 14{,}648\,GFLOPS in FP32 on the GPU (67\x),
+and 99\,GFLOPS for the CPU's 16 threads.
+The CPU figure is the scalar peak: each RK step needs the result of the previous one, so the compiler cannot vectorize a ray with AVX2 (whose peak would be 505\,GFLOPS).
+Nsight Compute confirms that the FP64 pipe is 88.8\% busy while the other units are nearly idle.
+So the GPU has little FP64 headroom over the CPU, and a large speedup needs FP32.
+
+\paragraph{FP32: a tolerance below FP32 resolution.}
+\label{sec:res-gpu-fp32}
+In FP32 the kernel is already 19\x{} faster than the CPU and still classifies every pixel correctly, but it takes 32\% more steps in total, and its longest ray needs 15{,}171 steps instead of 314 (Figure~\ref{fig:gpu-steps}).
+All long rays are captured rays.
+Tracing them step by step showed that the step is always limited by the polar momentum $p_\theta$, within 0.02 of the horizon.
+There, the derivative of $p_\theta$ is a sum of large terms that almost cancel, and FP32 rounding makes it wrong by 3--50\%.
+Because $p_\theta$ itself is close to zero, its error bar $\mathrm{atol}+\mathrm{rtol}\,|p_\theta|$ is essentially $\mathrm{atol}=10^{-9}$, far below this rounding noise.
+The controller mistakes the noise for truncation error and shrinks the step about 100\x; this last stretch takes over 10{,}000 FP32 steps but about 60 in FP64.
+Besides the extra work, one long ray holds up the other 31 rays of its warp.
+
+The fix is to ask FP32 only for what it can deliver: with $\mathrm{atol}=10^{-7}$ the longest ray needs 1{,}600 steps and the kernel is 2.9\x{} faster (0.084\,s), with still 0 shadow pixels different and an RMSE against B1 that is lower than with the tighter tolerance (Table~\ref{tab:acc}).
+The tighter tolerance did not buy accuracy; it only added steps, each of which adds rounding error.
+To check that the gain is not just a looser tolerance, we applied the same change to FP64: it is only 10\% faster (2.16\,s to 1.95\,s).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig/gpu_steps.png}
+  \caption{RK45 steps per pixel on the GPU (log color). With $\mathrm{atol}=10^{-9}$, FP32 needs up to 15{,}171 steps on captured rays near the horizon; $\mathrm{atol}=10^{-7}$ brings this to 1{,}600.}
+  \label{fig:gpu-steps}
+\end{figure*}
+
+\begin{table}[t]
+  \caption{Accuracy against B1 ($1200\times675$). RMSE is over pixels that are sky in both images.}
+  \label{tab:acc}
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    Version & Max steps & Shadow diff & RMSE \\
+    \midrule
+    CPU RK45, FP64                    & 314      & 0 px & 1.3e-3 \\
+    GPU RK45, FP64                    & 314      & 0 px & 1.3e-3 \\
+    GPU FP32, $\mathrm{atol}=10^{-9}$ & 15{,}171 & 0 px & 2.1e-3 \\
+    GPU FP32, $\mathrm{atol}=10^{-7}$ & 1{,}600  & 0 px & 1.6e-3 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{An earlier FP32 failure with RK4.}
+FP32 can fail in a different way depending on the integrator.
+Before RK45, we ran the original RK4 on the GPU.
+Its FP32 version was \emph{slower} than FP64 (18.97\,s versus 17.49\,s) and classified 33 pixels wrongly.
+All 33 were rays aimed at the pole, where the hand-written step rule makes $h$ so small that the increment $h\,\dot\theta$ is below half an ulp of $\theta$: the update rounds to nothing, $\theta$ freezes, and the ray runs to the $2\times10^6$-step limit.
+Accumulating the state with Kahan compensated summation~\cite{kahan1965} in FP32 (or in FP64) removed all 33 errors and brought FP32 RK4 to 1.02\,s.
+RK45 does not have this problem because its step follows the error; the polar rays need at most 198 steps.
+
+\paragraph{Persistent threads and work size.}
+\label{sec:res-gpu-persistent}
+Persistent threads make FP32 another 10\% faster (0.084\,s to 0.076\,s).
+Nsight Compute explains why.
+Each thread of the FP32 kernel uses 117 registers, so an SM holds 16 warps, a theoretical occupancy of 33.3\%.
+The basic kernel achieves 28.9\%, i.e., only 87\% of the warp slots are in use on average: slots are held by finished warps waiting for the rest of their block, or are empty while a new block starts.
+The persistent kernel achieves 33.2\%, i.e., 99.5\% of the slots.
+FP64 gains nothing (1.96\,s versus 1.95\,s), because it is limited by the FP64 units, not by idle slots.
+The gain is modest overall because RK45 already makes the work per ray fairly even.
+
+Figure~\ref{fig:gpu-block} shows the choices behind the final configuration, measured on the final FP32 kernel.
+For the basic kernel, square blocks are best ($8\times8$: 36.3\,ms), and $32\times1$ rows are 28\% slower (46.4\,ms), since their warps span 32 pixels of a row and mix short and long rays.
+$32\times32$ blocks cannot be launched at all: 1{,}024 threads $\times$ 117 registers exceeds the 65{,}536 registers of an SM.
+For the persistent kernel, the smallest work item, one warp of $8\times4$ pixels, is best (33.4\,ms); $16\times16$ items take 50.8\,ms because at the end a few warps are still working on large items while the others are idle.
+Once each warp fetches its own work, the block shape no longer matters (33.3--33.5\,ms).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig/gpu_block.png}
+  \caption{Block shape and work-item size for the final FP32 kernel ($1200\times675$, one launch, median of 5). Left: basic kernel, one thread per pixel. Middle and right: persistent threads.}
+  \label{fig:gpu-block}
+\end{figure*}
+
+\paragraph{Profiling and the formula rewrite.}
+\label{sec:res-gpu-profile}
+After these steps, Nsight Compute showed that the busiest unit of the FP32 kernel was the XU, at 52.6\% of its peak issue rate (Table~\ref{tab:profile}).
+XU instructions were only 11\% of all instructions, but an SM has 16 XU lanes against 128 FMA lanes, so a small share of instructions is enough to keep it busy.
+They came from the 29 divisions per derivative (Section~\ref{sec:par-gpu}).
+After the rewrite the XU is 20.5\% busy, the instruction count halves, and the FP32 kernel is 2.3\x{} faster (33.4\,ms); FP64 gains 1.9\x{} (1.16\,s), since an FP64 division is also a long instruction sequence.
+The shadow is still correct (0 pixels different).
+For fairness we applied the same rewrite on the CPU: there it gains only 1.16\x{} (4.55\,s to 3.92\,s), because the CPU has a hardware divider and divisions were never its bottleneck.
+
+\begin{table}[t]
+  \caption{Effect of the formula rewrite. XU usage and instruction count: Nsight Compute on the FP32 kernel; times for the full image.}
+  \label{tab:profile}
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    & Before & After & Gain \\
+    \midrule
+    Divisions per derivative     & 29        & 4         & \\
+    XU usage (\% of peak)        & 52.6\%    & 20.5\%    & \\
+    Instructions executed        & 12.9\,G   & 6.6\,G    & 1.95\x \\
+    GPU FP32 time                & 0.076\,s  & 0.033\,s  & 2.3\x \\
+    GPU FP64 time                & 2.16\,s   & 1.16\,s   & 1.9\x \\
+    CPU time (16 threads)        & 4.55\,s   & 3.92\,s   & 1.16\x \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Remaining limits.}
+After the rewrite no single unit dominates.
+The FMA pipe, now the busiest, is 45\% busy; divergence leaves the SIMT efficiency at about 70\% (on average about 22 of the 32 lanes of a warp do useful work, because rays in a warp finish at different times and RK45 accepts or rejects steps differently);
+and occupancy is limited to 33\% by register use.
+Further gains would need regrouping rays with similar step counts, fewer registers, or mixed precision, each at much higher complexity.
+
+%% =====================================================================
+\subsection{Overall speedup}
+\label{sec:res-total}
+
+Figure~\ref{fig:total} summarizes the whole project.
+The final FP32 kernel renders the image in 33\,ms, 6{,}210\x{} faster than B1 and 137\x{} faster than the CPU final version.
+Two checks keep this comparison fair.
+First, FP32 uses a looser tolerance, but the same tolerance gains only 10\% in FP64.
+Second, with the formula rewrite also on the CPU (3.92\,s), the GPU is still 117\x{} faster.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig/total.png}
+  \caption{Time per $1200\times675$ image (log scale) and speedup over B1.}
+  \label{fig:total}
+\end{figure}
+
+\paragraph{Copying results back.}
+Our GPU time stops when the results are in GPU memory, as the CPU time stops when they are in host memory.
+Copying them to the host (\texttt{cudaMemcpy} to pageable memory, best of 5) costs 0.36\,ms for the brightness image alone (3.2\,MB), which lowers the speedup from 137\x{} to 135\x,
+and 2.9\,ms for all our per-pixel statistics (40 bytes per pixel, 32\,MB), which gives 126\x{} in the worst case.
+For FP64 the copy is 0.25\% of the run time.
+
+\paragraph{Image size.}
+Figure~\ref{fig:sizes} repeats the comparison for five image sizes, with the CPU final schedule.
+The FP32 speedup grows from 69\x{} at $400\times225$, where there are too few rays to fill the GPU, to 141--146\x{} from $1920\times1080$ on, where the GPU is full.
+FP64 stays at 3.6--4.2\x{} at every size, being limited by the FP64 units.
+The shadow agrees with the CPU at every size except for one pixel on the shadow edge at $3840\times2160$.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig/sizes.png}
+  \caption{GPU speedup over the CPU final version for different image sizes (log scale).}
+  \label{fig:sizes}
+\end{figure}

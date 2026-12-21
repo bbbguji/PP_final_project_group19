@@ -1,0 +1,27 @@
+\section{Conclusions}
+\label{sec:conclusion}
+
+We parallelized a Kerr black hole ray tracer on a hybrid CPU and a consumer GPU, and traced every speedup to a measured cause.
+Three lessons stand out.
+
+\emph{Algorithm first.}
+An adaptive RK45 integrator with a reduced state removed 84\% of the derivative evaluations without changing a shadow pixel.
+Its 4--5\x{} gain is larger than any scheduling change, and it multiplies with the parallel speedup on both the CPU and the GPU.
+
+\emph{On the CPU, understand the imbalance before fixing it.}
+Load imbalance came from two sources: the uneven cost of rays and the different speeds of P-cores and E-cores.
+Fine-grained dynamic scheduling removes both, because handing out a chunk costs less than a microsecond while a pixel costs a fraction of a millisecond.
+Weighting chunks by core type only helps when chunks are coarse.
+With these choices the CPU reaches 11.3\x{} on 16 threads, 96\% of the ideal for its mix of cores.
+
+\emph{On the GPU, precision decides the outcome, and profiling finds the next step.}
+FP64 on a consumer GPU is bound by the hardware and only 2.1\x{} faster than the CPU.
+FP32 is 67\x{} faster in peak throughput, but only works well once the error tolerance matches FP32 resolution; otherwise the step controller chases rounding noise.
+Persistent threads filled the idle warp slots (10\%), and profiling showed that divisions overloaded the XU unit; rewriting the formulas gave another 2.3\x.
+The final kernel renders the image in 33\,ms, 137\x{} faster than our best CPU version and 6{,}210\x{} faster than the sequential baseline, with the same shadow.
+
+\paragraph{Future work.}
+On the GPU, regrouping rays with similar step counts (for example, by sorting them using a cheap low-resolution pass) could raise the SIMT efficiency from its current 70\%, and reducing register use could raise occupancy.
+Mixed precision, with FP64 only for the few rays close to the horizon, could tighten the tolerance where it matters.
+On the CPU, vectorizing across rays (SIMD ray packets) would use the AVX2 units that a single ray cannot; it would face the same divergence as a GPU warp.
+Finally, adding an accretion disk would make the work per ray far more uneven and test our schedulers on a harder load.

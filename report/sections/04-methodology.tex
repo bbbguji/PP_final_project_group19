@@ -1,0 +1,49 @@
+\section{Experimental Methodology}
+\label{sec:method}
+
+\paragraph{Platform.}
+All formal measurements run on one machine (Table~\ref{tab:platform}), on AC power with the Windows ``High performance'' power plan and no other load.
+
+\begin{table}[t]
+  \caption{Test platform.}
+  \label{tab:platform}
+  \small
+  \begin{tabular}{ll}
+    \toprule
+    CPU      & Intel Core i5-12600K: 6 P-cores (SMT) + 4 E-cores \\
+    GPU      & NVIDIA GeForce RTX 4060 (AD107, 24 SMs), driver 610.88 \\
+    OS       & Windows 11 \\
+    Compilers& g++ 13.1 with OpenMP, \texttt{-O3 -march=native} \\
+             & \quad\texttt{-ffp-contract=off}; nvcc 12.6 \texttt{-O3 -arch=sm\_89} \\
+    Profilers& gprof (CPU), Nsight Compute (GPU) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Input.}
+The main input is the $1200\times675$ image of Section~\ref{sec:sol-problem}, the resolution used by the original program.
+We use $400\times225$ during development, and five sizes from $400\times225$ to $3840\times2160$ to study how the GPU speedup scales with image size.
+
+\paragraph{Timing.}
+Every program prints one result line with the compute time only:
+the OpenMP parallel region on the CPU, and the kernel time measured with CUDA events on the GPU.
+Memory allocation, file output, CUDA context creation and a first warm-up launch are excluded on both sides.
+Section~\ref{sec:res-total} shows that adding the copy of the result back to the host changes the GPU speedup by about 1\%.
+Each configuration is run once to warm up and then five times; we report the median.
+Because a short FP32 kernel finishes before the GPU has raised its clock, GPU runs are preceded by a warm-up phase.
+Windows resets the display driver when a kernel runs longer than about 2\,s (TDR); we raised this limit to 600\,s so that each image is one kernel launch.
+Under the default limit the image must be split into several launches, which in our tests costs less than 1\%.
+
+\paragraph{Baselines.}
+\textbf{B1} is the original program run sequentially and pinned to a P-core (logical CPU~0), since an unpinned single thread is sometimes placed on an E-core and runs 2.4\x{} slower, which would inflate every speedup.
+B1 takes 207.4\,s at $1200\times675$.
+For CPU scaling we also report speedups over our own OpenMP code with one thread (215.3\,s for RK4).
+The \textbf{CPU final} version is RK45 with 16 threads (4.57\,s), the reference for all GPU speedups.
+
+\paragraph{Correctness.}
+Every CPU variant of the RK4 code must be bit-for-bit identical to the original program, because parallelization only changes which thread computes a pixel; a single differing bit would reveal a race.
+Versions that change the arithmetic (RK45, the GPU, FP32, the formula rewrite) cannot be bit-identical, so we compare them with B1 on two levels:
+(1)~the number of pixels whose shadow/sky class differs, which must be zero,
+and (2)~the root-mean-square brightness error over the pixels that are sky in both images (brightness lies in $[0,1]$; sky pixels are in $[0.05,1]$).
+For reference, our CPU RK45 differs from B1 by an RMSE of $1.3\times10^{-3}$, less than one 8-bit gray level, with 0 shadow pixels changed.
+All numbers, scripts and raw logs are in our repository~\cite{repo}, which records the commit and machine state of each run.

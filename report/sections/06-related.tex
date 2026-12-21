@@ -1,0 +1,23 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{GPU geodesic integrators.}
+GRay~\cite{chan2013gray} was one of the first GPU codes for ray tracing in Kerr spacetime; like our basic kernel it maps one ray to one CUDA thread and integrates with RK4 and a variable step, and it showed that this massive ray-level parallelism makes interactive rates possible.
+GRay2~\cite{chan2018gray2} moves to OpenCL so that the same code runs on CPUs and GPUs and reformulates the equations in Cartesian Kerr--Schild coordinates to avoid the polar singularity, the region where our FP32 RK4 failed.
+Odyssey~\cite{pu2016odyssey} uses an adaptive fifth-order Runge--Kutta integrator, reduced geodesic equations and radiative transfer on the GPU; RAPTOR~\cite{bronzwaer2018raptor} extends GPU ray tracing to time-dependent radiative transfer.
+These codes are written to produce physics, mostly in FP64, and do not analyse where the parallel efficiency is lost.
+We use the same building blocks (one ray per thread, adaptive RK45, reduced state), but quantify each loss on one code base: load imbalance on hybrid CPU cores, idle warp slots, divergence, and FP64 throughput; and we show what it takes to run the integrator correctly in FP32.
+
+\paragraph{Rendering.}
+DNGR, the renderer of \emph{Interstellar}~\cite{james2015}, traces ray bundles to produce film-quality images.
+Starless~\cite{starless} is a CPU ray tracer that balances load by shuffling pixel blocks and avoids imbalance by integrating every ray for a fixed number of steps, which wastes work on easy rays.
+We instead let each ray stop when it terminates and balance the uneven work with dynamic scheduling.
+
+\paragraph{Scheduling.}
+Persistent threads with a global work queue were popularized for GPU ray tracing by Aila and Laine~\cite{aila2009}, who found that the hardware block scheduler left ray traversal kernels far from peak; Gupta et~al.~\cite{gupta2012} studied when the persistent-threads style pays off.
+Our results agree with their main point (fetching work per warp keeps slots busy), but with RK45 the work per ray is already fairly even, so the gain is 10\% rather than a multiple.
+On the CPU, OpenMP's \texttt{dynamic} schedule is the standard answer to uneven iterations; our contribution is to measure how it interacts with a hybrid P-/E-core processor, and when weighting chunks by core type helps (coarse chunks) or does not (fine chunks).
+
+\paragraph{Numerical methods.}
+Adaptive step-size control with embedded Runge--Kutta pairs is textbook material~\cite{hairer1993}; we use the Dormand--Prince pair~\cite{dormand1980} as in SciPy's \texttt{RK45}.
+Our point is not the method itself but that it changes the parallel problem: it removes most of the load imbalance, and on the GPU its error tolerance must be matched to the floating-point precision.
