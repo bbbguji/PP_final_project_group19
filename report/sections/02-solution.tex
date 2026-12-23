@@ -38,18 +38,49 @@ The derivative, the integrators and the per-pixel trace are header-only C++ temp
 Parallel versions only change the scheduler (OpenMP on the CPU, CUDA on the GPU) and, on the GPU, the precision.
 Common tools compare every result file with a reference (Section~\ref{sec:method}).
 
-\subsection{Numerical method: fewer steps per ray}
+\subsection{Numerical method: reducing integration cost}
 \label{sec:sol-nm}
 
-Before parallelizing, we reduce the work itself, since any saving here multiplies with every parallel speedup.
-We built five integrators on the same derivative function (Table~\ref{tab:nm}):
+Before parallelizing, we reduce the numerical integration
+cost per ray.
+We developed five variants based on the same governing
+equations (Table~\ref{tab:nm}):
 
 \begin{description}
-  \item[V0] the original RK4 with its heuristic step rule, rewritten as our baseline.
-  \item[V1] RK4 with a fixed step. A fixed $h=5$ halves the steps, but 6.19\% of the pixels get the wrong shadow/sky class; the step size must follow the error, not the position.
-  \item[V2] RK4 with \emph{step doubling}: one step of $h$ and two of $h/2$; their difference estimates the local error. The step is accepted when the weighted RMS error over $(r,\theta,\phi,p_r,p_\theta)$, normalized by $\mathrm{atol}+\mathrm{rtol}\,|y|$, is at most 1, and the next step is $h\cdot0.9\,E^{-1/5}$ (clamped). We use $\mathrm{rtol}=10^{-6}$ and $\mathrm{atol}=10^{-9}$.
-  \item[V3] the embedded Dormand--Prince RK45 pair~\cite{dormand1980} with the same controller. One set of six stages gives both a fifth- and a fourth-order solution, and the last stage is reused by the next step (FSAL), so a step costs about 6 evaluations instead of about 11.
-  \item[V4] V3 with a reduced state. $p_t$ and $p_\phi$ are conserved and $t$ feeds no other equation, so the integrated state shrinks from 8 to 5 variables.
+  \item[V0] The original RK4 with its heuristic step rule,
+  adapted as our experimental baseline.
+
+  \item[V1] RK4 with a fixed step. A fixed $h=5$ halves
+  the steps, but 6.19\% of the pixels get the wrong
+  shadow/sky class. This motivates adaptive step-size
+  control based on local error estimates.
+
+  \item[V2] RK4 with \emph{step doubling}: one step of
+  $h$ and two of $h/2$. Their difference divided by 15
+  estimates the local error, and the two-half-step
+  solution is accepted when the normalized RMS error
+  over $(r,\theta,\phi,p_r,p_\theta)$ is at most 1.
+  Each component is scaled by
+  $\mathrm{atol}+\mathrm{rtol}
+  \max(|y_n|,|y_{n+1}|)$.
+  The step size is adjusted using
+  $0.9E^{-1/5}$ with clamping.
+  We use $\mathrm{rtol}=10^{-6}$ and
+  $\mathrm{atol}=10^{-9}$.
+
+  \item[V3] The embedded Dormand--Prince RK45
+  pair~\cite{dormand1980} with the same controller.
+  The seven-stage method reuses the endpoint derivative
+  as the first stage of the next accepted interval
+  (FSAL), requiring six new RHS evaluations per
+  subsequent trial instead of twelve for step doubling.
+
+  \item[V4] V3 with a reduced state.
+  The conserved quantities $p_t$ and $p_\phi$ are stored
+  as per-ray constants, and the unused time coordinate
+  $t$ is no longer integrated.
+  The state representation shrinks from eight to five
+  variables, reducing storage and computation per stage.
 \end{description}
 
 Figure~\ref{fig:stepsize} shows the effect on one ray near the photon ring.
@@ -84,7 +115,6 @@ V4 is the method used by all CPU and GPU versions in the rest of this report.
   \end{tabular}}
 \end{table}
 
-\todo{numerical-methods member: fill in single-thread times for V1 and V3, or drop the column entries. numerical\_methods/Report.md lists 44.5 / 20.1 / 15.2 / 10.7 / 9.5\,s for V0--V4 but does not record the thread count; the slides use the single-thread numbers above.}
 
 \subsection{Changes since the proposal}
 \label{sec:sol-changes}
