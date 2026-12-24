@@ -8,7 +8,7 @@ The numerical method results are in Section~\ref{sec:sol-nm} (Table~\ref{tab:nm}
 \label{sec:res-cpu}
 
 \paragraph{Granularity and schedule.}
-We first swept the work item (row, pixel, tile), the schedule and the chunk size with 12 threads (the P-cores only) and the original RK4.
+We first swept the work item (row, pixel, tile), the schedule and the chunk size with 12 unpinned threads and the original RK4.
 For every work item the best setting uses \texttt{dynamic}; \texttt{guided} comes close and \texttt{static} is usually the slowest.
 Figure~\ref{fig:cpu-gran} puts all dynamic runs on one axis, the number of pixels per chunk.
 Once a chunk holds fewer than about a hundred pixels, the unit no longer matters: the best tile setting ($2\times2$ tiles, 23.91\,s) is only 1.6\% faster than the best row setting (24.30\,s).
@@ -22,13 +22,26 @@ What matters is the chunk size: with 16 rows per chunk the load imbalance is 6.2
 \end{figure}
 
 \paragraph{Two sources of imbalance.}
-With all 16 threads the workers are no longer equal.
-We separate two causes.
-\emph{Data imbalance} comes from the uneven cost of the pixels; \todo{CPU member: explain the 1.09\x{} data-imbalance number on slide 14 (what is divided by what)}.
-\emph{Hardware imbalance} comes from the cores: measured in RK4 steps per busy second, a P-core SMT thread is 1.9\x{} \todo{CPU member: check direction and definition} an E-core thread.
-Dynamic scheduling handles both as long as chunks are small, because a thread on a fast core simply takes more chunks.
-Coarse chunks expose the hardware imbalance at the end of the run (Figure~\ref{fig:cpu-tail}):
-with 256 tiles per chunk, the last chunk taken by an E-core finishes 1.22\,s after the last P-core thread, while with one tile per chunk this \emph{E-core tail} is only 2.3\,ms.
+We distinguish data imbalance from hardware imbalance.
+\emph{Data imbalance} arises from unequal computational costs:
+the most expensive row requires 1.09\x{} the average row's
+RK4 integration steps.
+\emph{Hardware imbalance} arises from unequal core throughput.
+With all 16 threads pinned (12 P-core logical threads
+with SMT active and 4 E-core threads), using RK4
+with dynamic scheduling and one $4\times4$ tile per chunk,
+the average per-thread throughput of P-cores is
+1.90\x{} that of E-cores, measured in integration
+steps per busy second.
+
+Dynamic scheduling handles both sources of imbalance
+when chunks are sufficiently small,
+because faster workers naturally acquire more work.
+Coarse chunks amplify the hardware-induced tail
+(Figure~\ref{fig:cpu-tail}):
+with 256 tiles per chunk, the last E-core finishes
+1.22\,s after the last P-core,
+whereas with one tile per chunk the gap is only 2.3\,ms.
 
 \begin{figure}[t]
   \centering
