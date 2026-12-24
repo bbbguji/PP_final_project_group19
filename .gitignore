@@ -23,5 +23,6 @@ __pycache__/
 .vs/
 .vscode/
 .venv/
+.venv-win/
 *.pyc
 *.swp
