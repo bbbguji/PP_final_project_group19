@@ -1,0 +1,38 @@
+# Build the final report (report/main.tex) on every push that touches report/.
+# The PDF is attached to the run as an artifact: Actions tab -> the run -> "Artifacts" -> report-pdf.
+name: report
+on:
+  push:
+    paths:
+      - "report/**"
+      - ".github/workflows/report.yml"
+  workflow_dispatch:
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: cache LaTeX packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/Tectonic
+          key: tectonic-${{ hashFiles('report/**/*.tex', 'report/*.bib') }}
+          restore-keys: tectonic-
+      - name: install Tectonic 0.17.0
+        run: |
+          curl -fsSL -o tectonic.tar.gz \
+            "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/tectonic-0.17.0-x86_64-unknown-linux-musl.tar.gz"
+          tar -xzf tectonic.tar.gz
+          sudo mv tectonic /usr/local/bin/
+      - name: build PDF
+        working-directory: report
+        run: tectonic main.tex
+      - name: page count (must be 4-8)
+        working-directory: report
+        run: |
+          pip install --quiet pypdf
+          python -c "from pypdf import PdfReader; n=len(PdfReader('main.pdf').pages); print('pages:', n); assert 4 <= n <= 8, 'report must be 4-8 pages'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report-pdf
+          path: report/main.pdf

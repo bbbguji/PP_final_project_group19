@@ -1,0 +1,11 @@
+\section{Contributions of Each Member}
+\label{sec:contrib}
+
+
+\begin{description}
+  \item[Chia-Yu Liang] Numerical methods: the integrators V0--V4, step-size control and error estimation, the reduced state, and the accuracy comparison of the integrators (Section~\ref{sec:sol-nm}).
+  \item[Mo Chen] CPU scheduling: the OpenMP study of work items, schedules and granularity, the analysis of hybrid-core imbalance and thread pinning, the weighted dynamic scheduler, and the CPU scaling experiments (Section~\ref{sec:res-cpu}).
+  \item[Sheng-wei Zhang] GPU: the CUDA kernels, the FP64/FP32 analysis and the FP32 fixes (Kahan summation for RK4, tolerance for RK45), persistent threads, Nsight profiling and the formula rewrite (Section~\ref{sec:res-gpu}); also the shared measurement and validation tools (benchmark runner, result format, correctness checker) and the baseline profiling.
+\end{description}
+
+All members designed the experiments together, and wrote the slides and this report.

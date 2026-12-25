@@ -1,0 +1,27 @@
+\section{Introduction}
+\label{sec:intro}
+
+In 2019 the Event Horizon Telescope published the first image of a black hole shadow~\cite{eht2019}.
+Interpreting such images, and rendering black holes for films such as \emph{Interstellar}~\cite{james2015},
+relies on general-relativistic ray tracing:
+for each pixel of a virtual camera, a light ray (a null geodesic) is integrated backwards through curved spacetime
+until it either falls into the black hole or escapes to a distant background.
+Each ray is the solution of a system of ordinary differential equations (ODEs), and an image needs one per pixel,
+so the problem is both expensive and naturally parallel.
+
+The pixels never interact, but their cost varies enormously.
+Rays far from the hole are almost straight, while rays that graze the \emph{photon ring} orbit the hole several times.
+In our baseline, the most expensive pixel takes 39\x{} more integration steps than the average one (Figure~\ref{fig:costmap}).
+This makes the problem a realistic case study for three questions of parallel programming:
+how to balance uneven work on a multicore CPU whose cores are not equally fast,
+how to map uneven work onto GPU threads that execute in lock-step warps,
+and how far a consumer GPU, whose double-precision (FP64) throughput is only 1/64 of its single-precision (FP32) throughput, can go with FP32 without changing the physical result.
+
+We start from an open-source C++ ray tracer for a Kerr black hole with spin $a=0.999$~\cite{latella2024}, which already contains a coarse OpenMP loop.
+Our contributions are:
+\begin{itemize}
+  \item \textbf{Numerical method.} Replacing the original fixed-rule RK4 by an adaptive embedded RK45 with a reduced state cuts the derivative evaluations by 6.2\x{} without changing a single shadow pixel (Section~\ref{sec:sol-nm}).
+  \item \textbf{CPU scheduling on hybrid cores.} We separate data imbalance from the imbalance caused by fast P-cores and slow E-cores, and show that fine-grained dynamic scheduling removes both; a heterogeneity-aware weighted scheduler helps only when chunks are coarse (Section~\ref{sec:par-cpu}).
+  \item \textbf{GPU precision and profiling.} We explain why FP64 on the GPU is only 2.1\x{} faster than the CPU, find the cause of an FP32 slowdown (an error tolerance below FP32 resolution), and use persistent threads and a profile-guided rewrite of the derivative to reach 33\,ms per image (Section~\ref{sec:par-gpu}).
+\end{itemize}
+Overall, the baseline image (207\,s sequentially) is rendered in 4.57\,s on the CPU and 0.033\,s on the GPU.
