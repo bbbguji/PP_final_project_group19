@@ -22,7 +22,7 @@ Because only the assignment of pixels to threads changes, every CPU variant of t
 The Intel i5-12600K has 6 performance cores (P-cores) with two SMT threads each (logical CPUs 0--11) and 4 efficiency cores (E-cores, logical CPUs 12--15) without SMT.
 An E-core is much slower than a P-core: B1 takes 2.4\x{} longer when pinned to an E-core than to a P-core.
 Without pinning, the operating system may move threads between core types, which makes a thread's speed unpredictable.
-We explicitly pin threads to selected logical CPUs(\texttt{SetThreadAffinityMask}) to control coreplacement and ensure that both SMT contexts of each P-core are utilized when requested.
+We explicitly pin threads to selected logical CPUs (\texttt{SetThreadAffinityMask}) to control core placement and ensure that both SMT contexts of each P-core are utilized when requested.
 
 \paragraph{Weighted dynamic scheduling.}
 Dynamic scheduling balances work by letting fast threads take more chunks, but the last chunk can land on a slow core.
