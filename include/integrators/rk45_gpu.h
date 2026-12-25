@@ -132,6 +132,58 @@ KERR_HD void deriv(const Y<Real>& s, Y<Real>& d, const C<Real>& c, Real M, Real 
     );
 }
 
+// ---------------- RHS, optimised for the GPU (--algo rk45_opt) ----------------------------
+// Same formulas as deriv(), rearranged: 1/Sigma, 1/Delta and 1/sin^2 are computed once and
+// multiplied (one division each instead of ~20 per call), and sin/cos share one range
+// reduction.  Mathematically identical; the rounding differs in the last bits.
+template <typename Real>
+KERR_HD void deriv_opt(const Y<Real>& s, Y<Real>& d, const C<Real>& c, Real M, Real a) {
+    const Real r = s.v[0], th = s.v[1];
+    const Real r2 = r*r, a2 = a*a;
+    Real sint, cost;
+    k_sincos(th, &sint, &cost);
+    Real sin2 = sint*sint;
+    if (sin2 < Real(1e-9)) sin2 = Real(1e-9);
+    const Real Sigma = r2 + a2 * cost*cost;
+    Real Delta = r2 - Real(2.0)*M*r + a2;
+    if (Delta < Real(1e-9)) Delta = Real(1e-9);
+    const Real iS = Real(1.0) / Sigma, iD = Real(1.0) / Delta;
+    const Real iS2 = iS*iS, iD2 = iD*iD;
+    const Real pr2 = s.v[3]*s.v[3], pth2 = s.v[4]*s.v[4];
+
+    const bool zero_L = (k_abs(c.pphi) < Real(1e-9));
+    const Real pphi2 = zero_L ? Real(0.0) : c.pphi * c.pphi;
+    const Real num_gtt = (r2 + a2)*(r2 + a2);
+    const Real num_gtp = a*(r2 + a2);
+    const Real gtt_part = num_gtt*iD - a2*sin2;
+    const Real gtp_part = num_gtp*iD - a;
+    const Real csc2 = zero_L ? Real(0.0) : Real(1.0) / sin2;
+    const Real gpp_part = csc2 - a2*iD;
+
+    d.v[0] = Delta*iS * s.v[3];
+    d.v[1] = iS * s.v[4];
+    d.v[2] = -gtp_part*iS * c.pt + (zero_L ? Real(0.0) : gpp_part*iS * c.pphi);
+
+    const Real dSig_dr = Real(2.0) * r;
+    const Real dDel_dr = Real(2.0) * r - Real(2.0) * M;
+    const Real term_r = (dDel_dr*Sigma - Delta*dSig_dr)*iS2 * pr2 - dSig_dr*iS2 * pth2;
+    const Real d_inv_gtt_dr = -((Real(4.0)*r*(r2+a2)*Delta - num_gtt*dDel_dr)*iD2 * Sigma - gtt_part*dSig_dr) * iS2;
+    const Real d_inv_gtp_dr = -((Real(2.0)*a*r*Delta - num_gtp*dDel_dr)*iD2 * Sigma - gtp_part*dSig_dr) * iS2;
+    const Real term_r_phi = zero_L ? Real(0.0) : ((a2*dDel_dr*iD2) * Sigma - gpp_part*dSig_dr) * iS2 * pphi2;
+    d.v[3] = Real(-0.5) * (term_r + d_inv_gtt_dr*c.pt*c.pt + term_r_phi + Real(2.0)*d_inv_gtp_dr*c.pt*c.pphi);
+
+    const Real dSig_dth = Real(-2.0) * a2 * cost * sint;
+    const Real term_th = -(Delta*dSig_dth)*iS2 * pr2 - dSig_dth*iS2 * pth2;
+    const Real d_inv_gtt_dth = -((-a2*Real(2.0)*sint*cost)*Sigma - gtt_part*dSig_dth) * iS2;
+    const Real d_inv_gtp_dth = gtp_part*dSig_dth * iS2;
+    Real term_th_phi = Real(0.0);
+    if (!zero_L) {
+        const Real d_csc2 = Real(-2.0) * cost * csc2 / sint;
+        term_th_phi = (d_csc2*Sigma - gpp_part*dSig_dth) * iS2 * pphi2;
+    }
+    d.v[4] = Real(-0.5) * (term_th + d_inv_gtt_dth*c.pt*c.pt + term_th_phi + Real(2.0)*d_inv_gtp_dth*c.pt*c.pphi);
+}
+
 template <typename Real>
 KERR_HD bool finite(const Y<Real>& s) {
 #pragma unroll
@@ -167,7 +219,9 @@ struct Adaptive {
     Real comp[NF];             // Kahan compensation of every field (Kahan only)
     Real ccomp[NF];            // compensation that goes with the current candidate
 
-    KERR_HD explicit Adaptive(const Tol& o) : h(Real(o.h_initial)) {
+    Real atol_, rtol_, hmin_, hmax_;   // converted to Real once (no double in the loop)
+    KERR_HD explicit Adaptive(const Tol& o)
+        : h(Real(o.h_initial)), atol_(Real(o.atol)), rtol_(Real(o.rtol)), hmin_(Real(o.h_min)), hmax_(Real(o.h_max)) {
 #pragma unroll
         for (int p = 0; p < NF; ++p) { comp[p] = Real(0); ccomp[p] = Real(0); }
     }
@@ -226,7 +280,7 @@ struct Adaptive {
 #pragma unroll
             for (int j = 0; j <= 6; ++j)
                 if (E[j] != 0.0) d += Real(E[j]) * k[j].v[p];
-            d /= Real(o.atol) + Real(o.rtol) * k_max(k_abs(s.v[p]), k_abs(candidate.v[p]));
+            d /= atol_ + rtol_ * k_max(k_abs(s.v[p]), k_abs(candidate.v[p]));
             sum += d * d;
         }
         return k_abs(step) * k_sqrt(sum / Real(NF));
@@ -236,7 +290,7 @@ struct Adaptive {
     template <class RHS>
     KERR_HD bool advance(Y<Real>& s, const Tol& o, int& evals, int& accepted, int& rejected, RHS rhs) {
         const Real exponent = Real(-1.0 / 5);
-        const Real h_min = Real(o.h_min), h_max = Real(o.h_max);
+        const Real h_min = hmin_, h_max = hmax_;
         bool had_rejection = false;
         for (int attempt = 0; attempt < 100; ++attempt) {
             Y<Real> candidate, last;
@@ -271,7 +325,7 @@ struct Adaptive {
 #undef KERR_DP_COEFFS
 
 // ---------------- one pixel: port of rk45_detail::trace -------------------------------------
-template <typename Real, bool Kahan>
+template <typename Real, bool Kahan, bool Opt = false>
 KERR_HD PixelResult trace(int x, int y, int W, int H, const Params& P) {
     const Real M = Real(P.M), a = Real(P.a), FOV = Real(P.fov);
     const Real R_CAM = Real(P.r_cam), THETA_CAM = Real(P.theta_cam);
@@ -313,7 +367,9 @@ KERR_HD PixelResult trace(int x, int y, int W, int H, const Params& P) {
 
     int evals = 0, accepted = 0, rejected = 0;
     Adaptive<Real, Kahan> integrator(opts);
-    auto rhs = [&](const Y<Real>& in, Y<Real>& out) { deriv(in, out, c, M, a); };
+    auto rhs = [&](const Y<Real>& in, Y<Real>& out) {
+        if (Opt) deriv_opt(in, out, c, M, a); else deriv(in, out, c, M, a);
+    };
     bool terminated = false;
     for (int i = 0; i < P.max_steps; ++i) {
         const Real dist = s.v[0] - R_HORIZON;

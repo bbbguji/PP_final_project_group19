@@ -40,11 +40,11 @@ struct RK45Tag {
 #endif
 
 // rk45_gpu.h: the same V4 integrator for CPU and GPU, FP64 or FP32 (Kahan: compensated update).
-template <bool Kahan>
+template <bool Kahan, bool Opt = false>
 struct RK45GTag {
     template <typename Real>
     static KERR_HD PixelResult trace(int x, int y, int W, int H, const Params& P) {
-        return rk45g::trace<Real, Kahan>(x, y, W, H, P);
+        return rk45g::trace<Real, Kahan, Opt>(x, y, W, H, P);
     }
 };
 
@@ -68,9 +68,11 @@ bool with_algo(const std::string& name, F&& f) {
     if (name == "rk45") { f(RK45Tag{}); return true; }          // CPU: the team's rk45.h
     if (name == "rk45g") { f(RK45GTag<false>{}); return true; } // CPU build of rk45_gpu.h (check)
     if (name == "rk45g_kahan") { f(RK45GTag<true>{}); return true; }
+    if (name == "rk45g_opt") { f(RK45GTag<false, true>{}); return true; }
 #else
     if (name == "rk45") { f(RK45GTag<false>{}); return true; }  // GPU: rk45_gpu.h
     if (name == "rk45_kahan") { f(RK45GTag<true>{}); return true; }
+    if (name == "rk45_opt") { f(RK45GTag<false, true>{}); return true; }  // fewer divisions, sincos
 #endif
     return false;
 }
@@ -79,9 +81,9 @@ inline const char* algo_list() {
 #define KERR_ALGO_NAME(str, I) str " "
     return KERR_FOR_EACH_ALGO(KERR_ALGO_NAME)
 #ifndef __CUDACC__
-        "rk45 rk45g rk45g_kahan "
+        "rk45 rk45g rk45g_kahan rk45g_opt "
 #else
-        "rk45 rk45_kahan "
+        "rk45 rk45_kahan rk45_opt "
 #endif
         ;
 #undef KERR_ALGO_NAME

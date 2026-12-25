@@ -43,6 +43,14 @@ KERR_HD float k_cos(float x) { return cosf(x); }
 KERR_HD float k_sqrt(float x) { return sqrtf(x); }
 KERR_HD float k_abs(float x) { return fabsf(x); }
 KERR_HD float k_pow(float x, float y) { return powf(x, y); }
+// sin and cos with one shared range reduction (CUDA sincos / sincosf; exact, not fast-math).
+#ifdef __CUDA_ARCH__
+KERR_HD void k_sincos(double x, double* s, double* c) { ::sincos(x, s, c); }
+KERR_HD void k_sincos(float x, float* s, float* c) { ::sincosf(x, s, c); }
+#else
+KERR_HD void k_sincos(double x, double* s, double* c) { *s = std::sin(x); *c = std::cos(x); }
+KERR_HD void k_sincos(float x, float* s, float* c) { *s = sinf(x); *c = cosf(x); }
+#endif
 
 // ---------------- parameters (same values as the original program) -----------------------
 struct Params {
