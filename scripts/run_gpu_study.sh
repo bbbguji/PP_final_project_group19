@@ -16,7 +16,8 @@ STEPS=${STEPS:-"0 1 2 3"}
 mkdir -p "$D" "$OUT/fig" "$REF"
 log() { echo; echo "=== $(date +%H:%M:%S) $* ==="; }
 want() { [[ " $STEPS " == *" $1 "* ]]; }
-latest() { ls -d results/$1/*_$2 | tail -1; }
+# newest run folder for a label; bench.py adds _2, _3, ... when two runs start in the same minute
+latest() { ls -td results/$1/*_$2 results/$1/*_$2_[0-9]* 2>/dev/null | head -1; }
 
 if want 0; then
   log "0. correctness of every GPU variant (mingw32-make gpu-test)"

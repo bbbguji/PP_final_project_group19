@@ -17,6 +17,7 @@ import argparse
 import csv
 import glob
 import os
+import re
 import sys
 
 import matplotlib
@@ -257,9 +258,14 @@ def precision(result_dir, out, acc_csv):
 def sizes(root, out):
     """Speedup vs B1 and GPU-vs-best-CPU ratio against image size (latest run per size)."""
     runs = {}
-    for d in sorted(glob.glob(os.path.join(root, "*_*x*"))):
-        size = d.rsplit("_", 1)[1]
-        runs[size] = d                           # sorted by date, so the latest wins
+    found = []
+    for d in glob.glob(os.path.join(root, "*_*x*")):
+        # <date>_<W>x<H>, or <date>_<W>x<H>_<n> when bench.py started two runs in the same minute
+        m = re.search(r"^(.*)_(\d+x\d+)(?:_(\d+))?$", os.path.basename(d))
+        if m:
+            found.append(((m.group(1), int(m.group(3) or 1)), m.group(2), d))
+    for _, size, d in sorted(found):
+        runs[size] = d                           # sorted by date and counter, so the latest wins
     sizes_ = sorted(runs, key=lambda s: int(s.split("x")[0]) * int(s.split("x")[1]))
     mpix = [int(s.split("x")[0]) * int(s.split("x")[1]) / 1e6 for s in sizes_]
     series = {}
