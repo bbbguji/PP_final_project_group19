@@ -43,6 +43,14 @@ KERR_HD float k_cos(float x) { return cosf(x); }
 KERR_HD float k_sqrt(float x) { return sqrtf(x); }
 KERR_HD float k_abs(float x) { return fabsf(x); }
 KERR_HD float k_pow(float x, float y) { return powf(x, y); }
+// sin and cos with one shared range reduction (CUDA sincos / sincosf; exact, not fast-math).
+#ifdef __CUDA_ARCH__
+KERR_HD void k_sincos(double x, double* s, double* c) { ::sincos(x, s, c); }
+KERR_HD void k_sincos(float x, float* s, float* c) { ::sincosf(x, s, c); }
+#else
+KERR_HD void k_sincos(double x, double* s, double* c) { *s = std::sin(x); *c = std::cos(x); }
+KERR_HD void k_sincos(float x, float* s, float* c) { *s = sinf(x); *c = cosf(x); }
+#endif
 
 // ---------------- parameters (same values as the original program) -----------------------
 struct Params {
@@ -53,6 +61,9 @@ struct Params {
     double theta_cam = 1.57079632679;
     double max_dist = 2000.0;       // escape radius
     int max_steps = 2000000;
+    // adaptive RK45 (integrators/rk45_gpu.h); defaults = rk45.h Options
+    double rk_rtol = 1e-6, rk_atol = 1e-9;
+    double rk_h_initial = 5.0, rk_h_min = 1e-8, rk_h_max = 100.0;
 };
 
 template <typename Real>

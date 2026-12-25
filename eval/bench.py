@@ -5,7 +5,10 @@
   python eval/bench.py --list
 
 What it does
-  1. measures B1 (bin/seq, same size and --algo original) once -> t_seq, the speedup denominator
+  1. measures B1 (bin/seq, same size and --algo original) -> t_seq, the speedup denominator:
+     pinned to one logical CPU (--seq-cpu, default 0 = a P-core on the i5-12600K), 1 warm-up run
+     + --seq-reps timed runs (default = --reps), median.  Unpinned, Windows sometimes puts this
+     single thread on an E-core and B1 becomes ~2.4x slower, which inflates every speedup.
      (skip with --no-seq; then speedup is left empty)
   2. runs every command of the plan: 1 warm-up run (not recorded) + --reps timed runs
   3. checks correctness of every command's last run (with --save-bin or --check):
@@ -14,7 +17,8 @@ What it does
   4. writes results/<plan>/<YYYYmmdd-HHMM>_<label>/
        runs.csv     one row per timed run (all RESULT fields)
        summary.csv  one row per command: median/min/max time, speedup vs B1
-       meta.json    git commit, dirty flag, CPU, GPU, power plan, compiler, size, reps, date
+       meta.json    git commit, dirty flag, CPU, GPU, power plan, compiler, size, reps, date,
+                    B1 pinning and every B1 time
        *.bin        per-command outputs (only with --save-bin; not committed to git)
      The three files are rewritten after every command, so a run that is interrupted or aborted
      keeps every finished command; meta.json then has "complete": false and "cmds_done" < "cmds_total".
@@ -60,6 +64,9 @@ def machine_meta():
     if os.name == "nt":
         meta["cpu"] = sh(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_Processor).Name"])
         meta["power_plan"] = sh(["powercfg", "/getactivescheme"])
+        # GPU watchdog: empty = Windows default (2 s); the lab machine uses 600 for the no-band runs
+        tdr = sh(["reg", "query", r"HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "/v", "TdrDelay"])
+        meta["tdr_delay_s"] = int(tdr.split()[-1], 16) if "0x" in tdr else None
     else:
         meta["cpu"] = sh("grep -m1 'model name' /proc/cpuinfo | cut -d: -f2")
     meta["gpu"] = sh(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"])
@@ -93,8 +100,27 @@ def config_name(prog, args):
     return "_".join(parts)
 
 
-def run(cmd):
-    p = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
+def pin_to_cpu(proc, cpu):
+    """Restrict a just-started process to one logical CPU (it may run elsewhere for its first
+    few milliseconds, which is negligible for runs of seconds or more)."""
+    if os.name == "nt":
+        import ctypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.SetProcessAffinityMask.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+        if not k32.SetProcessAffinityMask(ctypes.c_void_p(int(proc._handle)), 1 << cpu):
+            proc.kill()
+            sys.exit(f"cannot pin to CPU {cpu} (error {ctypes.get_last_error()})")
+    else:
+        os.sched_setaffinity(proc.pid, {cpu})
+
+
+def run(cmd, cpu=None):
+    """Run one program and return its RESULT fields; cpu = logical CPU to pin it to (None: free)."""
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=ROOT)
+    if cpu is not None:
+        pin_to_cpu(proc, cpu)
+    out, err = proc.communicate()
+    p = subprocess.CompletedProcess(cmd, proc.returncode, out, err)
     if p.returncode != 0:
         sys.exit(f"FAILED: {' '.join(cmd)}\n{p.stdout}\n{p.stderr}")
     for line in p.stdout.splitlines():
@@ -133,6 +159,11 @@ def main():
     ap.add_argument("--save-bin", action="store_true", help="keep each command's output .bin")
     ap.add_argument("--check", action="store_true", help="correctness check (implies writing .bin)")
     ap.add_argument("--no-seq", action="store_true", help="do not measure B1")
+    ap.add_argument("--seq-cpu", type=int, default=0,
+                    help="logical CPU that B1 is pinned to (default 0, a P-core on the i5-12600K; -1 = not pinned)")
+    ap.add_argument("--seq-reps", type=int, default=None, help="timed B1 runs (default: same as --reps)")
+    ap.add_argument("--seq-warmup", type=int, default=1,
+                    help="untimed B1 warm-up runs (default 1; 0 for very long runs such as 3840x2160)")
     ap.add_argument("--thread-csv", action="store_true", help="save per-thread statistics for OpenMP runs")
     a = ap.parse_args()
 
@@ -145,7 +176,11 @@ def main():
 
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M")
     outdir = os.path.join("results", a.plan, f"{stamp}_{a.label}")
-    os.makedirs(os.path.join(ROOT, outdir), exist_ok=True)
+    k = 2
+    while os.path.exists(os.path.join(ROOT, outdir)):   # two runs started in the same minute
+        outdir = os.path.join("results", a.plan, f"{stamp}_{a.label}_{k}")
+        k += 1
+    os.makedirs(os.path.join(ROOT, outdir))
     size = ["--w", str(a.w), "--h", str(a.h)]
     keep_bin = a.save_bin or a.check
 
@@ -157,10 +192,24 @@ def main():
     ref_bin = os.path.join(outdir, "B1.bin")
     t_seq = None
     if not a.no_seq:
-        r = run([exe("seq")] + size + ["--out", ref_bin])
-        t_seq = float(r["time"])
-        print(f"B1 (seq, original): {t_seq:.3f} s, steps {r['steps']}")
-        meta["t_seq"] = t_seq
+        cpu = a.seq_cpu if a.seq_cpu >= 0 else None
+        if cpu is not None and cpu >= (os.cpu_count() or 1):
+            sys.exit(f"--seq-cpu {cpu}: this machine has only {os.cpu_count()} logical CPUs")
+        n = a.seq_reps if a.seq_reps is not None else a.reps
+        seq = [exe("seq")] + size
+        for _ in range(a.seq_warmup):
+            run(seq, cpu)  # warm-up
+        seq_times = []
+        for rep in range(n):
+            r = run(seq + (["--out", ref_bin] if rep == n - 1 else []), cpu)
+            seq_times.append(float(r["time"]))
+        t_seq = statistics.median(seq_times)
+        where = f"pinned to CPU {cpu}" if cpu is not None else "NOT pinned"
+        print(f"B1 (seq, original, {where}): median {t_seq:.3f} s of {n} "
+              f"(min {min(seq_times):.3f}, max {max(seq_times):.3f}), steps {r['steps']}")
+        if max(seq_times) > 1.1 * min(seq_times):
+            print("WARNING: B1 times differ by more than 10 %; check that nothing else is running")
+        meta.update(t_seq=t_seq, t_seq_runs=seq_times, seq_cpu=cpu, seq_warmup=a.seq_warmup)
 
     runs, summary = [], []
     meta.update(complete=False, cmds_total=len(PLANS[a.plan](a.w, a.h)), cmds_done=0)

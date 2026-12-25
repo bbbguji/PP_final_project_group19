@@ -40,6 +40,7 @@ __global__ void trace_kernel(kerr::PixelResult* out, int W, int H, int y_begin, 
 template <class Tag, typename Real>
 static float run(const kcommon::Args& a, kerr::PixelResult* d_out, int* n_launch) {
     kerr::Params P;
+    kcommon::apply_rk45(a, P);
     dim3 block(a.bx, a.by);
     int band = a.rows_per_launch > 0 ? a.rows_per_launch : a.H;
     // warm-up (context creation, module load) on one block, not timed
@@ -90,10 +91,12 @@ int main(int argc, char** argv) {
     CUDA_CHECK(cudaFree(d_out));
 
     auto T = kcommon::totals(px);
+    kerr::Params Pr;
+    kcommon::apply_rk45(a, Pr);
     std::printf("RESULT prog=cuda_naive label=%s algo=%s W=%d H=%d precision=%s block=%dx%d launches=%d "
-                "time=%.6f steps=%lld evals=%lld\n",
+                "time=%.6f steps=%lld evals=%lld rtol=%g atol=%g h_min=%g\n",
                 a.label.c_str(), a.algo.c_str(), a.W, a.H, a.precision.c_str(), a.bx, a.by, n_launch,
-                ms / 1000.0, T.steps, T.evals);
+                ms / 1000.0, T.steps, T.evals, Pr.rk_rtol, Pr.rk_atol, Pr.rk_h_min);
     if (!a.out.empty()) kcommon::write_kbh(a.out, a.W, a.H, px);
     return 0;
 }

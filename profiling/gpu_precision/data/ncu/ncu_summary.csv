@@ -1,0 +1,5 @@
+precision,algo,rows,kernel_time_s,simt_ratio_of_32,simt_efficiency_pct,fp64_pipe_pct,fma_pipe_pct,xu_pipe_pct,registers_per_thread,theoretical_occupancy_pct,achieved_occupancy_pct,source
+fp32,kahan,0-31,0.1117,30.56,95.5,0.24,27.91,46.59,77,50,30.56,raw/ncu_fp32_kahan_rows000-031.txt
+fp32,kahan,320-351,0.04447,30.25,94.5,0.26,30.18,50.60,77,50,31.91,raw/ncu_fp32_kahan_rows320-351.txt
+fp32,mix_all,0-31,0.116,30.55,95.5,25.77,26.69,45.40,81,41.67,26.67,raw/ncu_fp32_mix_all_rows000-031.txt
+fp32,mix_all,320-351,0.04753,30.25,94.5,26.92,28.15,48.08,81,41.67,27.68,raw/ncu_fp32_mix_all_rows320-351.txt

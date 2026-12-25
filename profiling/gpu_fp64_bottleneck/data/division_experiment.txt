@@ -1,0 +1,41 @@
+# Division experiment, 2026-12-03, idle PC (high-performance plan). Median of 3 runs.
+# 'nodiv' = get_derivatives with 1/Sigma, 1/Delta, 1/sin2 computed once and multiplied (27 -> 4 divisions per eval),
+#           and rk4_step's /6.0 replaced by *(1.0/6.0). Same formulas; not bit-identical to B0. Scratch build, not in repo.
+# gpu = cuda_naive --precision fp64 --algo original --block 8x8, 1200x675; rows=0 one launch, rows=32 bands
+# seq400 = seq 400x225 (div = same g++ flags as bin/seq); omp16 = omp --threads 16 --unit row --sched dynamic --chunk 4, 1200x675
+gpu r0 rows=0            11.980 s (min 11.974 max 12.058)  ns/eval 3.099
+gpu r0 rows=32           17.558 s (min 17.554 max 17.748)  ns/eval 4.542
+gpu nodiv rows=0          5.949 s (min 5.946 max 5.980)  ns/eval 1.539
+gpu nodiv rows=32         7.825 s (min 7.811 max 7.830)  ns/eval 2.024
+seq400 div               22.848 s (min 22.821 max 22.905)  ns/eval 53.167
+seq400 nodiv             20.601 s (min 20.596 max 20.621)  ns/eval 47.938
+omp16 base               19.898 s (min 19.869 max 19.900)  ns/eval 5.147
+omp16 nodiv              17.053 s (min 17.037 max 17.126)  ns/eval 4.411
+
+[exited with code 0]
+
+# raw
+gpu r0 rows=0 RESULT prog=cuda_naive label= algo=original W=1200 H=675 precision=fp64 block=8x8 launches=1 time=12.057560 steps=966511161 evals=3866044644
+gpu r0 rows=0 RESULT prog=cuda_naive label= algo=original W=1200 H=675 precision=fp64 block=8x8 launches=1 time=11.973670 steps=966511161 evals=3866044644
+gpu r0 rows=0 RESULT prog=cuda_naive label= algo=original W=1200 H=675 precision=fp64 block=8x8 launches=1 time=11.979675 steps=966511161 evals=3866044644
+gpu r0 rows=32 RESULT prog=cuda_naive label= algo=original W=1200 H=675 precision=fp64 block=8x8 launches=22 time=17.557930 steps=966511161 evals=3866044644
+gpu r0 rows=32 RESULT prog=cuda_naive label= algo=original W=1200 H=675 precision=fp64 block=8x8 launches=22 time=17.553953 steps=966511161 evals=3866044644
+gpu r0 rows=32 RESULT prog=cuda_naive label= algo=original W=1200 H=675 precision=fp64 block=8x8 launches=22 time=17.747775 steps=966511161 evals=3866044644
+gpu nodiv rows=0 RESULT prog=cuda_naive label= algo=original W=1200 H=675 precision=fp64 block=8x8 launches=1 time=5.980069 steps=966511161 evals=3866044644
+gpu nodiv rows=0 RESULT prog=cuda_naive label= algo=original W=1200 H=675 precision=fp64 block=8x8 launches=1 time=5.949096 steps=966511161 evals=3866044644
+gpu nodiv rows=0 RESULT prog=cuda_naive label= algo=original W=1200 H=675 precision=fp64 block=8x8 launches=1 time=5.946402 steps=966511161 evals=3866044644
+gpu nodiv rows=32 RESULT prog=cuda_naive label= algo=original W=1200 H=675 precision=fp64 block=8x8 launches=22 time=7.829906 steps=966511161 evals=3866044644
+gpu nodiv rows=32 RESULT prog=cuda_naive label= algo=original W=1200 H=675 precision=fp64 block=8x8 launches=22 time=7.824786 steps=966511161 evals=3866044644
+gpu nodiv rows=32 RESULT prog=cuda_naive label= algo=original W=1200 H=675 precision=fp64 block=8x8 launches=22 time=7.810898 steps=966511161 evals=3866044644
+seq400 div RESULT prog=seq label= algo=original W=400 H=225 threads=1 time=22.904586 steps=107433620 evals=429734480 steps_far=40945874 steps_mid=28692325
+seq400 div RESULT prog=seq label= algo=original W=400 H=225 threads=1 time=22.820695 steps=107433620 evals=429734480 steps_far=40945874 steps_mid=28692325
+seq400 div RESULT prog=seq label= algo=original W=400 H=225 threads=1 time=22.847627 steps=107433620 evals=429734480 steps_far=40945874 steps_mid=28692325
+seq400 nodiv RESULT prog=seq label= algo=original W=400 H=225 threads=1 time=20.620812 steps=107433620 evals=429734480 steps_far=40945874 steps_mid=28692325
+seq400 nodiv RESULT prog=seq label= algo=original W=400 H=225 threads=1 time=20.596090 steps=107433620 evals=429734480 steps_far=40945874 steps_mid=28692325
+seq400 nodiv RESULT prog=seq label= algo=original W=400 H=225 threads=1 time=20.600789 steps=107433620 evals=429734480 steps_far=40945874 steps_mid=28692325
+omp16 base RESULT prog=omp label= algo=original W=1200 H=675 threads=16 p_cores=0 e_cores=0 sched=dynamic chunk=4 unit=row tile=8 time=19.898195 steps=966511161 evals=3866044644 max_busy=19.898069 imbalance=1.0357 overhead=0.000126
+omp16 base RESULT prog=omp label= algo=original W=1200 H=675 threads=16 p_cores=0 e_cores=0 sched=dynamic chunk=4 unit=row tile=8 time=19.900037 steps=966511161 evals=3866044644 max_busy=19.896088 imbalance=1.0353 overhead=0.003949
+omp16 base RESULT prog=omp label= algo=original W=1200 H=675 threads=16 p_cores=0 e_cores=0 sched=dynamic chunk=4 unit=row tile=8 time=19.869127 steps=966511161 evals=3866044644 max_busy=19.869004 imbalance=1.0341 overhead=0.000123
+omp16 nodiv RESULT prog=omp label= algo=original W=1200 H=675 threads=16 p_cores=0 e_cores=0 sched=dynamic chunk=4 unit=row tile=8 time=17.126342 steps=966511161 evals=3866044644 max_busy=17.123826 imbalance=1.0322 overhead=0.002516
+omp16 nodiv RESULT prog=omp label= algo=original W=1200 H=675 threads=16 p_cores=0 e_cores=0 sched=dynamic chunk=4 unit=row tile=8 time=17.037490 steps=966511161 evals=3866044644 max_busy=17.037309 imbalance=1.0260 overhead=0.000182
+omp16 nodiv RESULT prog=omp label= algo=original W=1200 H=675 threads=16 p_cores=0 e_cores=0 sched=dynamic chunk=4 unit=row tile=8 time=17.053369 steps=966511161 evals=3866044644 max_busy=17.051244 imbalance=1.0264 overhead=0.002125

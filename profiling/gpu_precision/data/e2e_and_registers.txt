@@ -1,0 +1,44 @@
+# End-to-end time of one cuda_naive run (FP32 + kahan, block 8x8), RTX 4060, 2026-12-01. Median of 3 runs.
+# Scratch copy of naive.cu with host timers around every phase (not in repo).
+# init = CUDA context creation (cudaFree(0)); warm = one-block warm-up launch; kernel = all launches (CUDA events);
+# host_alloc = std::vector for the result; copy = cudaMemcpy device -> host; total = whole main().
+size       rows    init  malloc    warm   kernel  h_alloc    copy    total
+400x225      0  0.0805  0.0001  0.0051   0.1234   0.0006  0.0005   0.2105
+400x225     96  0.0811  0.0001  0.0049   0.2330   0.0007  0.0004   0.3207
+800x450      0  0.0871  0.0001  0.0049   0.2195   0.0022  0.0015   0.3155
+800x450     48  0.0813  0.0001  0.0049   0.5114   0.0022  0.0016   0.6016
+1200x675      0  0.0804  0.0001  0.0049   0.3723   0.0050  0.0030   0.4658
+1200x675     32  0.0872  0.0001  0.0049   1.0106   0.0048  0.0035   1.1135
+1920x1080     0  0.0807  0.0001  0.0050   0.7914   0.0127  0.0074   0.8975
+1920x1080    20  0.0919  0.0002  0.0050   2.2032   0.0126  0.0074   2.3246
+3840x2160     0  0.0862  0.0004  0.0094   3.0481   0.0502  0.0297   3.2251
+3840x2160    10  0.0805  0.0004  0.0094   9.4518   0.0502  0.0289   9.6235
+
+# Register limit sweep (nvcc -maxrregcount N), FP32 + kahan, block 8x8, kernel time in s, median of 3.
+# r0 = no limit (77 registers, theoretical occupancy 50 %). FP64 original row: 1 run, default 124 registers.
+regsweep kahan fp32 8x8 one launch (3 reps)             r0   1200x675     0.372
+regsweep kahan fp32 8x8 one launch (3 reps)             r0   1920x1080    0.791
+regsweep kahan fp32 8x8 one launch (3 reps)             r32  1200x675     0.418
+regsweep kahan fp32 8x8 one launch (3 reps)             r32  1920x1080    0.885
+regsweep kahan fp32 8x8 one launch (3 reps)             r40  1200x675     0.396
+regsweep kahan fp32 8x8 one launch (3 reps)             r40  1920x1080    0.831
+regsweep kahan fp32 8x8 one launch (3 reps)             r48  1200x675     0.384
+regsweep kahan fp32 8x8 one launch (3 reps)             r48  1920x1080    0.809
+regsweep kahan fp32 8x8 one launch (3 reps)             r56  1200x675     0.374
+regsweep kahan fp32 8x8 one launch (3 reps)             r56  1920x1080    0.789
+regsweep kahan fp32 8x8 one launch (3 reps)             r64  1200x675     0.363
+regsweep kahan fp32 8x8 one launch (3 reps)             r64  1920x1080    0.774
+regsweep kahan fp32 8x8 one launch (3 reps)             r80  1200x675     0.372
+regsweep kahan fp32 8x8 one launch (3 reps)             r80  1920x1080    0.790
+regsweep kahan fp32 8x8 one launch (3 reps)             r96  1200x675     0.386
+regsweep kahan fp32 8x8 one launch (3 reps)             r96  1920x1080    0.829
+regsweep kahan fp32 8x8 bands of 32 at 1200x675 (3 reps) r0   1200x675     1.016
+regsweep kahan fp32 8x8 bands of 32 at 1200x675 (3 reps) r40  1200x675     1.164
+regsweep kahan fp32 8x8 bands of 32 at 1200x675 (3 reps) r48  1200x675     1.131
+regsweep kahan fp32 8x8 bands of 32 at 1200x675 (3 reps) r56  1200x675     1.082
+regsweep kahan fp32 8x8 bands of 32 at 1200x675 (3 reps) r64  1200x675     1.046
+regsweep original fp64 8x8 bands of 32 at 1200x675 (1 rep) r0   1200x675    17.820
+regsweep original fp64 8x8 bands of 32 at 1200x675 (1 rep) r48  1200x675    19.487
+regsweep original fp64 8x8 bands of 32 at 1200x675 (1 rep) r64  1200x675    18.012
+regsweep original fp64 8x8 bands of 32 at 1200x675 (1 rep) r80  1200x675    17.905
+regsweep original fp64 8x8 bands of 32 at 1200x675 (1 rep) r96  1200x675    17.648

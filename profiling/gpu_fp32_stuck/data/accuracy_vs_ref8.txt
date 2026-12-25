@@ -1,0 +1,25 @@
+--- fp64 original vs ref8 400x225
+[results/_ref/orig_fp64_400x225.bin] vs reference [results/_ref/ref8_400x225.bin]
+  shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+  brightness error    : RMSE 1.454e-04, max 2.535e-02, >1e-2 in 2 px
+  reference: steps total    861556256, evals total   3446225024, |H|rel median 3.5e-13 p99 1.5e-09
+  test     : steps total    107433620, evals total    429734480, |H|rel median 3.3e-09 p99 7.1e-06
+--- fp32 original vs ref8 400x225
+[results/_ref/orig_fp32_400x225.bin] vs reference [results/_ref/ref8_400x225.bin]
+  shadow/sky mismatch : 11 px = 0.0122 %  (of which within 1 px of the shadow edge: 0)
+  brightness error    : RMSE 1.512e-03, max 2.514e-01, >1e-2 in 32 px
+  reference: steps total    861556256, evals total   3446225024, |H|rel median 3.5e-13 p99 1.5e-09
+  test     : steps total    129494025, evals total    517976100, |H|rel median 1.2e-06 p99 6.8e-05
+--- fp64 original vs ref8 1200x675
+[results/_ref/orig_fp64_1200x675.bin] vs reference [results/_ref/ref8_1200x675.bin]
+  shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+  brightness error    : RMSE 5.785e-05, max 2.535e-02, >1e-2 in 4 px
+  reference: steps total   7750877917, evals total  31003511668, |H|rel median 3.5e-13 p99 1.5e-09
+  test     : steps total    966511161, evals total   3866044644, |H|rel median 3.3e-09 p99 7.1e-06
+--- fp32 original vs ref8 1200x675
+[results/_ref/orig_fp32_1200x675.bin] vs reference [results/_ref/ref8_1200x675.bin]
+  shadow/sky mismatch : 33 px = 0.0041 %  (of which within 1 px of the shadow edge: 0)
+  brightness error    : RMSE 2.261e-03, max 6.672e-01, >1e-2 in 277 px
+  reference: steps total   7750877917, evals total  31003511668, |H|rel median 3.5e-13 p99 1.5e-09
+  test     : steps total   1037927985, evals total   4151711940, |H|rel median 1.2e-06 p99 6.9e-05
+B1 (seq, original): 511.060 s, steps 966511161

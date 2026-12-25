@@ -1,0 +1,10 @@
+reference results/_ref/ref8_1920x1080.bin: 1920x1080, sky 1490976 px, of which within 5 px of the shadow edge (ring) 19610 px (1.32 %)
+label                  mismatch maxstep  RMSE all RMSE rest RMSE ring  >1% px (ring)  |H| med        steps
+OMP16                         0       0  5.14e-05  1.21e-05  4.35e-04       2      2  2.3e-09   2473979100
+FP64_bands                    0       0  5.14e-05  1.21e-05  4.35e-04       2      2  2.3e-09   2473979100
+FP64_one                      0       0  5.14e-05  1.21e-05  4.35e-04       2      2  2.3e-09   2473979100
+mix_all_bands                 0       0  6.87e-04  1.76e-05  5.99e-03     181    181  5.2e-08   2473979388
+mix_all_one                   0       0  6.87e-04  1.76e-05  5.99e-03     181    181  5.2e-08   2473979388
+kahan_bands                   0       0  6.48e-04  1.76e-05  5.65e-03     175    175  5.2e-08   2473979347
+kahan_one                     0       0  6.48e-04  1.76e-05  5.65e-03     175    175  5.2e-08   2473979347
+wrote profiling/gpu_precision/data/sizes_accuracy_1920x1080.csv

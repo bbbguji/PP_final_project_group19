@@ -280,6 +280,77 @@ def algo_accuracy(W, H):
             for a in ("original", "ref2", "ref4", "ref8")]
 
 
+GPU_VARIANTS = [("fp64", "original"), ("fp32", "original"), ("fp32", "mix_pos"), ("fp32", "mix_all"),
+                ("fp32", "kahan")]
+
+
+def gpu_precision(W, H):
+    """Precision study: FP64, FP32, FP32 + FP64 accumulation (mix_pos, mix_all), FP32 + Kahan."""
+    return [["cuda_naive", "--precision", p, "--algo", al, "--block", "8x8", "--rows-per-launch", "32"]
+            for p, al in GPU_VARIANTS]
+
+
+def band_rows(W):
+    """Rows per launch that keep about 38,400 pixels per launch (= 32 rows at W = 1200)."""
+    return str(max(1, round(38400 / W)))
+
+
+def gpu_sizes(W, H):
+    """Image-size study: best CPU so far (Orig-OMP 16 threads) vs GPU, with and without bands.
+    Pure FP32 is left out (stuck rays); --rows-per-launch 0 needs the TDR delay raised."""
+    cmds = [["omp", "--threads", "16", "--unit", "row", "--sched", "dynamic", "--chunk", "10", "--label", "orig-omp"]]
+    for p, al in (("fp64", "original"), ("fp32", "mix_all"), ("fp32", "kahan")):
+        for rows in (band_rows(W), "0"):
+            cmds.append(["cuda_naive", "--precision", p, "--algo", al, "--block", "8x8", "--rows-per-launch", rows])
+    return cmds
+
+
+def gpu_sched(W, H, precision="fp32", algo="kahan"):
+    """Load balancing: naive bands / one launch vs time-sized bands (A) and persistent threads (B)."""
+    base = ["--precision", precision, "--algo", algo, "--block", "8x8"]
+    cmds = [["cuda_naive"] + base + ["--rows-per-launch", band_rows(W)],          # current practice
+            ["cuda_naive"] + base + ["--rows-per-launch", "0"],                    # one launch (TDR raised)
+            ["cuda_sched"] + base + ["--mode", "bands", "--launch-ms", "1000"]]    # A
+    for fetch, work in (("warp", "8x4"), ("warp", "8x8"), ("warp", "16x8"), ("block", "8x8"), ("block", "16x16")):
+        cmds.append(["cuda_sched"] + base + ["--mode", "persistent", "--fetch", fetch, "--work", work,
+                                             "--launch-ms", "1000"])
+    for ms in ("250", "500", "0"):                                                 # 0 = one launch
+        cmds.append(["cuda_sched"] + base + ["--mode", "persistent", "--fetch", "warp", "--work", "8x4",
+                                             "--launch-ms", ms])
+    return cmds
+
+
+def gpu_sched_fp64(W, H):
+    """gpu_sched with FP64 and the original integrator."""
+    return gpu_sched(W, H, "fp64", "original")
+
+
+def gpu_rk45(W, H):
+    """GPU on the team's final integrator (rk45): FP64/FP32, Kahan, FP32 tolerances, scheduling."""
+    nb = ["cuda_naive", "--algo", "rk45", "--block", "8x8"]
+    band = ["--rows-per-launch", band_rows(W)]
+    one = ["--rows-per-launch", "0"]
+    t7 = ["--atol", "1e-7"]
+    t6 = ["--atol", "1e-6"]
+    pers = ["cuda_sched", "--algo", "rk45", "--block", "8x8", "--mode", "persistent",
+            "--fetch", "warp", "--work", "8x4", "--launch-ms", "1000"]
+    return [
+        nb + ["--precision", "fp64"] + band,                       # 1. first results
+        nb + ["--precision", "fp64"] + one,
+        nb + ["--precision", "fp32"] + band,
+        nb + ["--precision", "fp32"] + one,
+        ["cuda_naive", "--algo", "rk45_kahan", "--block", "8x8", "--precision", "fp32"] + one,   # 2. Kahan
+        nb + ["--precision", "fp32"] + one + t7,                   # 3. tolerance matched to FP32
+        nb + ["--precision", "fp32"] + one + t6,
+        nb + ["--precision", "fp64"] + one + t7,                   #    same tolerance in FP64 (fair)
+        nb + ["--precision", "fp32"] + band + t7,
+        pers + ["--precision", "fp64"],                            # 4. scheduling
+        pers + ["--precision", "fp32"],
+        pers + ["--precision", "fp32"] + t7,
+        pers + ["--precision", "fp64"] + t7,
+    ]
+
+
 PLANS = {
     "baseline_cpu": baseline_cpu,
     "omp_sweep": omp_sweep,
@@ -291,4 +362,9 @@ PLANS = {
     "cpu_final_speedup": cpu_final_speedup,
     "gpu_naive": gpu_naive,
     "algo_accuracy": algo_accuracy,
+    "gpu_precision": gpu_precision,
+    "gpu_sizes": gpu_sizes,
+    "gpu_sched": gpu_sched,
+    "gpu_sched_fp64": gpu_sched_fp64,
+    "gpu_rk45": gpu_rk45,
 }

@@ -1,0 +1,32 @@
+B1 (seq, original, pinned to CPU 0): median 212.927 s of 3 (min 209.294, max 218.235), steps 966511161
+[00] cuda_naive --precision fp64 --algo original --block 8x8 --rows-per-launch 32 median   17.491 s  speedup  12.17
+     [results\gpu_precision\20261128-2323_study\cmd00.bin] vs reference [results\gpu_precision\20261128-2323_study\B1.bin]
+       shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+       brightness error    : RMSE 3.166e-12, max 1.536e-09, >1e-2 in 0 px
+       reference: steps total    966511161, evals total   3866044644, |H|rel median 3.3e-09 p99 7.1e-06
+       test     : steps total    966511161, evals total   3866044644, |H|rel median 3.3e-09 p99 7.1e-06
+[01] cuda_naive --precision fp32 --algo original --block 8x8 --rows-per-launch 32 median   18.965 s  speedup  11.23
+     [results\gpu_precision\20261128-2323_study\cmd01.bin] vs reference [results\gpu_precision\20261128-2323_study\B1.bin]
+       shadow/sky mismatch : 33 px = 0.0041 %  (of which within 1 px of the shadow edge: 0)
+       brightness error    : RMSE 2.259e-03, max 6.687e-01, >1e-2 in 276 px
+       reference: steps total    966511161, evals total   3866044644, |H|rel median 3.3e-09 p99 7.1e-06
+       test     : steps total   1037927985, evals total   4151711940, |H|rel median 1.2e-06 p99 6.9e-05
+[02] cuda_naive --precision fp32 --algo mix_pos --block 8x8 --rows-per-launch 32 median    1.031 s  speedup 206.60
+     [results\gpu_precision\20261128-2323_study\cmd02.bin] vs reference [results\gpu_precision\20261128-2323_study\B1.bin]
+       shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+       brightness error    : RMSE 2.327e-03, max 6.743e-01, >1e-2 in 246 px
+       reference: steps total    966511161, evals total   3866044644, |H|rel median 3.3e-09 p99 7.1e-06
+       test     : steps total    966511491, evals total   3866045964, |H|rel median 9.9e-07 p99 4.9e-05
+[03] cuda_naive --precision fp32 --algo mix_all --block 8x8 --rows-per-launch 32 median    1.061 s  speedup 200.63
+     [results\gpu_precision\20261128-2323_study\cmd03.bin] vs reference [results\gpu_precision\20261128-2323_study\B1.bin]
+       shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+       brightness error    : RMSE 1.506e-03, max 5.886e-01, >1e-2 in 78 px
+       reference: steps total    966511161, evals total   3866044644, |H|rel median 3.3e-09 p99 7.1e-06
+       test     : steps total    966511952, evals total   3866047808, |H|rel median 7.9e-08 p99 4.9e-05
+[04] cuda_naive --precision fp32 --algo kahan --block 8x8 --rows-per-launch 32 median    1.016 s  speedup 209.52
+     [results\gpu_precision\20261128-2323_study\cmd04.bin] vs reference [results\gpu_precision\20261128-2323_study\B1.bin]
+       shadow/sky mismatch : 0 px = 0.0000 %  (of which within 1 px of the shadow edge: 0)
+       brightness error    : RMSE 1.455e-03, max 5.272e-01, >1e-2 in 77 px
+       reference: steps total    966511161, evals total   3866044644, |H|rel median 3.3e-09 p99 7.1e-06
+       test     : steps total    966511951, evals total   3866047804, |H|rel median 7.9e-08 p99 4.9e-05
+wrote results\gpu_precision\20261128-2323_study/ (runs.csv, summary.csv, meta.json)

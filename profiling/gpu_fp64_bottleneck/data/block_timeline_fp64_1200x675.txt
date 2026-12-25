@@ -1,0 +1,33 @@
+# Block timeline of cuda_naive FP64 (algo original, block 8x8), 1200x675, RTX 4060, 2026-12-03.
+# Each block's first thread records %globaltimer and %smid at start/end (scratch tool, not in repo).
+# fill = block-seconds / (resident slots x span); slots = observed peak concurrent blocks (193 = 24 SM x 8).
+# tail = time from the last moment >= 90 % of slots were busy until the launch ended.
+tail/fp64_1200x675_r0.csv: launches=1 blocks=12750 sum_span=12.1373s avg_fill=0.854 tail_frac=0.064 tail_s=0.7791s slots=193 SMs=24
+tail/fp64_1200x675_r32.csv: launches=22 blocks=12750 sum_span=17.2674s avg_fill=0.592 tail_frac=0.437 tail_s=7.5435s slots=193 SMs=24
+
+# per band (rows-per-launch 32)
+band rows      span_ms  fill  slowest_block_ms  median_block_ms  busy/slots_ms
+   0    0- 31      1197  0.42              1048            161.0            504
+   1   32- 63       582  0.89               309            165.0            516
+   2   64- 95       613  0.82               461            159.9            505
+   3   96-127       592  0.82               408            152.7            486
+   4  128-159       577  0.82               363            151.7            474
+   5  160-191       632  0.74               420            149.0            470
+   6  192-223       697  0.68               570            149.4            474
+   7  224-255       947  0.51               763            149.0            484
+   8  256-287      1020  0.47               910            148.0            477
+   9  288-319      1214  0.39              1108            144.9            471
+  10  320-351       868  0.54               700            143.5            466
+  11  352-383      1231  0.38               905            144.0            473
+  12  384-415      1124  0.42               783            146.1            477
+  13  416-447       943  0.51               832            149.5            480
+  14  448-479       729  0.65               729            150.4            477
+  15  480-511       605  0.77               539            148.3            468
+  16  512-543       567  0.83               410            150.8            471
+  17  544-575       593  0.81               365            152.9            482
+  18  576-607       610  0.82               378            156.4            497
+  19  608-639       601  0.86               299            164.1            517
+  20  640-671      1250  0.41              1052            161.3            507
+  21  672-674        76  0.64                76             62.7             48
+sum span 17.27 s, sum busy/slots 10.22 s
+one launch: span 12.14 s, busy/slots 10.37 s, block ms median 148.3 p99 408.1 max 4019

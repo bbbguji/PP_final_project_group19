@@ -1,0 +1,5 @@
+results/_ref/ref8_400x225.bin exists
+RESULT prog=cuda_naive label= algo=ref8 W=800 H=450 precision=fp64 block=8x8 launches=75 time=144.169563 steps=3444388601 evals=13777554404
+results/_ref/ref8_1200x675.bin exists
+RESULT prog=cuda_naive label= algo=ref8 W=1920 H=1080 precision=fp64 block=8x8 launches=540 time=1032.653313 steps=19839936215 evals=79359744860
+RESULT prog=cuda_naive label= algo=ref8 W=3840 H=2160 precision=fp64 block=8x8 launches=216 time=1400.772375 steps=79358906781 evals=317435627124

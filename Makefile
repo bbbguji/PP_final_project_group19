@@ -31,6 +31,10 @@ bin/seq$(EXE): src/seq.cpp $(HDRS) | bin
 bin/omp$(EXE): src/omp.cpp $(HDRS) | bin
 	$(CXX) $(CXXFLAGS) $(INC) -fopenmp $< -o $@
 
+# Debug tool: print the trajectory of one ray (see src/debug_ray.cpp).  Not part of `all`.
+bin/debug_ray$(EXE): src/debug_ray.cpp $(HDRS) | bin
+	$(CXX) $(CXXFLAGS) $(INC) $< -o $@
+
 # Quick correctness test (also run by CI): B1 and several OpenMP variants must be
 # bit-identical to B0 on a small image.
 TW ?= 80
@@ -48,6 +52,11 @@ test: all
 	$(PY) eval/validate.py results/_test/b0.bin results/_test/o3.bin
 	@echo "ALL TESTS PASSED"
 
+# GPU correctness test (local only: CI has no GPU).  Build the CUDA programs first with
+# scriptsuild_cuda.bat.  FP64 must match B1; FP32 is reported (known stuck-ray issue).
+gpu-test: bin/seq$(EXE)
+	$(PY) eval/test_gpu.py
+
 # Function-level hotspots with gprof (works with MinGW g++ on any CPU; no install needed).
 # -fno-inline keeps get_derivatives / rk4_step as separate functions so gprof can see them;
 # this makes the program slower, so use it only for the *shares*, never for timings.
@@ -57,7 +66,12 @@ gprof: | bin
 	$(CXX) -O2 -fno-inline -pg -no-pie -ffp-contract=off -std=c++17 $(INC) src/seq.cpp -o bin/seq_gprof$(EXE)
 	cd bin && ./seq_gprof$(EXE) --w $(PW) --h $(PH) > /dev/null && gprof -b -p seq_gprof$(EXE) gmon.out | head -20
 
+# Peak-FLOPS micro-benchmark (CPU).  -fno-tree-vectorize keeps the "scalar" mode scalar
+# (the AVX2 mode uses intrinsics and is not affected); -ffp-contract=off keeps mul + add apart.
+bin/flops_cpu$(EXE): src/micro/flops_cpu.cpp | bin
+	$(CXX) -O3 -march=native -ffp-contract=off -fno-tree-vectorize -std=c++17 -Wall -fopenmp $< -o $@
+
 clean:
 	rm -f bin/*
 
-.PHONY: all test gprof clean
+.PHONY: all test gpu-test gprof clean

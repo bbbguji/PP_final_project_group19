@@ -1,0 +1,139 @@
+﻿[24440] naive_r0.exe@127.0.0.1
+  void trace_kernel<AlgoTag<OriginalRK4>, double>(PixelResult *, int, int, int, int, Params) (50, 29, 1)x(8, 8, 1), Context 1, Stream 7, Device 0, CC 8.9
+    Section: Command line profiler metrics
+    ------------------------------------------------------------ ----------- --------------
+    Metric Name                                                  Metric Unit   Metric Value
+    ------------------------------------------------------------ ----------- --------------
+    sm__inst_executed_pipe_fp64.avg.pct_of_peak_sustained_active           %          87.93
+    smsp__inst_executed.sum                                             inst  9,387,911,651
+    smsp__inst_executed_pipe_fp64.sum                                   inst  4,999,206,470
+    smsp__sass_thread_inst_executed_op_dadd_pred_on.sum                 inst  7,626,383,506
+    smsp__sass_thread_inst_executed_op_dfma_pred_on.sum                 inst 97,858,046,217
+    smsp__sass_thread_inst_executed_op_dmul_pred_on.sum                 inst 31,346,389,604
+    ------------------------------------------------------------ ----------- --------------
+
+    Section: GPU Speed Of Light Throughput
+    ----------------------- ----------- ----------------
+    Metric Name             Metric Unit     Metric Value
+    ----------------------- ----------- ----------------
+    DRAM Frequency                   hz 8,189,664,378.63
+    SM Frequency                     hz 2,487,894,717.15
+    Elapsed Cycles                cycle    5,623,425,815
+    Memory Throughput                 %             0.68
+    DRAM Throughput                   %             0.68
+    Duration                         ns    2,259,462,336
+    L1/TEX Cache Throughput           %             0.53
+    L2 Cache Throughput               %             0.37
+    SM Active Cycles              cycle 3,790,082,106.33
+    Compute (SM) Throughput           %            60.45
+    ----------------------- ----------- ----------------
+
+    OPT   Compute is more heavily utilized than Memory: Look at the Compute Workload Analysis section to see what the   
+          compute pipelines are spending their time doing. Also, consider whether any computation is redundant and      
+          could be reduced or moved to look-up tables.                                                                  
+
+    Section: Compute Workload Analysis
+    -------------------- ----------- ------------
+    Metric Name          Metric Unit Metric Value
+    -------------------- ----------- ------------
+    Executed Ipc Active   inst/cycle         0.10
+    Executed Ipc Elapsed  inst/cycle         0.07
+    Issue Slots Busy               %         1.77
+    Issued Ipc Active     inst/cycle         0.10
+    SM Busy                        %        60.45
+    -------------------- ----------- ------------
+
+    OPT   FP64 is the highest-utilized pipeline (60.5%) based on elapsed cycles in the workload, taking into account    
+          the rates of its different instructions. It executes 64-bit floating point operations. The pipeline is        
+          well-utilized, but might become a bottleneck if more work is added. Based on the number of executed           
+          instructions, the highest utilized pipeline (60.5%) is FP64 (FP64). It executes non-DMMA 64-bit floating      
+          point operations. Comparing the two, the overall pipeline utilization appears to be caused by frequent,       
+          low-latency instructions. See the Profiling Guide                                                             
+          (https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#metrics-decoder) or hover over the          
+          pipeline name to understand the workloads handled by each pipeline. The Instruction Statistics section shows  
+          the mix of executed instructions for this workload. Check the Warp State Statistics section for which         
+          reasons cause warps to stall.                                                                                 
+
+    Section: Warp State Statistics
+    ---------------------------------------- ----------- ------------
+    Metric Name                              Metric Unit Metric Value
+    ---------------------------------------- ----------- ------------
+    Warp Cycles Per Issued Instruction             cycle       126.54
+    Warp Cycles Per Executed Instruction           cycle       126.54
+    Avg. Active Threads Per Warp                                28.50
+    Avg. Not Predicated Off Threads Per Warp                    28.12
+    ---------------------------------------- ----------- ------------
+
+    OPT   Est. Local Speedup: 86.18%                                                                                    
+          On average, each warp of this workload spends 109.0 cycles being stalled waiting for a scoreboard dependency  
+          on a MIO (memory input/output) operation (not to L1TEX). The primary reason for a high number of stalls due   
+          to short scoreboards is typically memory operations to shared memory. Other reasons include frequent          
+          execution of special math instructions (e.g. MUFU) or dynamic branching (e.g. BRX, JMX). Consult the Memory   
+          Workload Analysis section to verify if there are shared memory operations and reduce bank conflicts, if       
+          reported. Assigning frequently accessed values to variables can assist the compiler in using low-latency      
+          registers instead of direct memory accesses. This stall type represents about 86.2% of the total average of   
+          126.5 cycles between issuing two instructions.                                                                
+    ----- --------------------------------------------------------------------------------------------------------------
+    INF   Check the Warp Stall Sampling (All Samples) table for the top stall locations in your source based on         
+          sampling data. The Profiling Guide                                                                            
+          (https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#metrics-reference) provides more details    
+          on each stall reason.                                                                                         
+
+    Section: Instruction Statistics
+    ---------------------------------------- ----------- -------------
+    Metric Name                              Metric Unit  Metric Value
+    ---------------------------------------- ----------- -------------
+    Local Memory Spilling Requests                  inst             0
+    Shared Memory Spilling Requests                 inst             0
+    Avg. Executed Instructions Per Scheduler        inst 97,790,746.36
+    Executed Instructions                           inst 9,387,911,651
+    Avg. Issued Instructions Per Scheduler          inst 97,791,470.58
+    Issued Instructions                             inst 9,387,981,176
+    ---------------------------------------- ----------- -------------
+
+    OPT   Est. Speedup: 8.565%                                                                                          
+          This workload executes 3463902532 fused and 1369611508 non-fused FP64 instructions. By converting pairs of    
+          non-fused instructions to their fused                                                                         
+          (https://docs.nvidia.com/cuda/floating-point/#cuda-and-floating-point), higher-throughput equivalent, the     
+          achieved FP64 performance could be increased by up to 14% (relative to its current performance).              
+
+    Section: Occupancy
+    ------------------------------- ----------- ------------
+    Metric Name                     Metric Unit Metric Value
+    ------------------------------- ----------- ------------
+    Block Limit SM                        block           24
+    Block Limit Registers                 block            8
+    Block Limit Shared Mem                block           16
+    Block Limit Warps                     block           24
+    Theoretical Active Warps per SM        warp           16
+    Theoretical Occupancy                     %        33.33
+    Achieved Occupancy                        %        27.22
+    Achieved Active Warps Per SM           warp        13.06
+    ------------------------------- ----------- ------------
+
+    OPT   Est. Local Speedup: 66.67%                                                                                    
+          The 4.00 theoretical warps per scheduler this kernel can issue according to its occupancy are below the       
+          hardware maximum of 12. This kernel's theoretical occupancy (33.3%) is limited by the number of required      
+          registers.                                                                                                    
+
+    Section: Source Counters
+    ------------------------- ----------- -------------
+    Metric Name               Metric Unit  Metric Value
+    ------------------------- ----------- -------------
+    Branch Instructions Ratio           %          0.11
+    Branch Instructions              inst 1,069,548,336
+    Branch Efficiency                   %         99.73
+    Avg. Divergent Branches      branches     15,661.57
+    ------------------------- ----------- -------------
+
+    WRN   A buffer overflow occurred, resulting in potentially inaccurate sampling data. It is recommended to increase  
+          the warp sampling buffer size using `--warp-sampling-buffer-size` option to address this issue. A buffer of   
+          size 536870912 bytes was used.                                                                                
+    ----- --------------------------------------------------------------------------------------------------------------
+    OPT   Est. Speedup: 0.03002%                                                                                        
+          This workload has uncoalesced global accesses resulting in a total of 1288788 excessive sectors (1% of the    
+          total 219066354 sectors). Check the L2 Theoretical Sectors Global Excessive table for the primary source      
+          locations. The CUDA Programming Guide                                                                         
+          (https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#device-memory-accesses) has additional      
+          information on reducing uncoalesced device memory accesses.                                                   
+
