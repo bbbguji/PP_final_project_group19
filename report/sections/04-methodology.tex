@@ -28,7 +28,7 @@ We use $400\times225$ during development, and five sizes from $400\times225$ to 
 Every program prints one result line with the compute time only:
 the OpenMP parallel region on the CPU, and the kernel time measured with CUDA events on the GPU.
 Memory allocation, file output, CUDA context creation and a first warm-up launch are excluded on both sides.
-Section~\ref{sec:res-total} shows that adding the copy of the result back to the host changes the GPU speedup by about 1\%.
+Section~\ref{sec:res-total} shows that adding the copy of the result back to the host lowers the GPU speedup by 1--8\%.
 Each configuration is run once to warm up and then five times; we report the median.
 Because a short FP32 kernel finishes before the GPU has raised its clock, GPU runs are preceded by a warm-up phase.
 Windows resets the display driver when a kernel runs longer than about 2\,s (TDR); we raised this limit to 600\,s so that each image is one kernel launch.

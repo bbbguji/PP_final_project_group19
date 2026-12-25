@@ -91,7 +91,7 @@ B1 207.4\,s $\rightarrow$ 19.1\,s (10.9\x) $\rightarrow$ 4.57\,s (45\x{} over B1
 Table~\ref{tab:gpu} lists every GPU step at $1200\times675$; the rest of this section explains each row.
 
 \begin{table}[t]
-  \caption{GPU versions of RK45 at $1200\times675$ (median of 5). Speedup is over the CPU final version (4.57\,s). All versions have 0 shadow pixels different from B1.}
+  \caption{GPU versions of RK45 at $1200\times675$ (median of 5). Speedup is over the CPU final version (4.57\,s). FP64 keeps $\mathrm{atol}=10^{-9}$ (the looser tolerance and persistent threads barely help it, see the text). All versions have 0 shadow pixels different from B1.}
   \label{tab:gpu}
   \small
   \setlength{\tabcolsep}{4pt}
@@ -100,8 +100,8 @@ Table~\ref{tab:gpu} lists every GPU step at $1200\times675$; the rest of this se
     Version & FP64 & FP32 & FP32 speedup \\
     \midrule
     Basic kernel, $\mathrm{atol}=10^{-9}$     & 2.16\,s & 0.244\,s  & 19\x \\
-    + $\mathrm{atol}=10^{-7}$                  & 1.95\,s & 0.084\,s  & 55\x \\
-    + persistent threads                       & 1.96\,s & 0.076\,s  & 60\x \\
+    + $\mathrm{atol}=10^{-7}$                  & --      & 0.084\,s  & 55\x \\
+    + persistent threads                       & --      & 0.076\,s  & 60\x \\
     + formula rewrite (final)                  & 1.16\,s & 0.0334\,s & 137\x \\
     \bottomrule
   \end{tabular}

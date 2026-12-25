@@ -1,9 +1,8 @@
 %% Abstract: at most 100 words (course rule).
 \begin{abstract}
-We accelerate a ray tracer that renders the shadow of a rapidly spinning (Kerr) black hole, where every pixel integrates an independent but very unevenly expensive ray.
-We combine three levels.
+We accelerate a ray tracer for the shadow of a rapidly spinning (Kerr) black hole, where every pixel integrates an independent but unevenly expensive ray.
 An adaptive Dormand--Prince RK45 integrator cuts the work per ray by 6.2\x.
-On a hybrid P-/E-core CPU, fine-grained dynamic OpenMP scheduling absorbs both data and core-speed imbalance and reaches 11.3\x{} on 16 threads.
-On an RTX~4060, FP64 is limited by the hardware, so we make FP32 work by matching the error tolerance to its resolution and use persistent threads and a profile-guided formula rewrite.
+On a hybrid P-/E-core CPU, fine-grained dynamic OpenMP scheduling absorbs data and core-speed imbalance, reaching 11.3\x{} on 16 threads.
+On an RTX~4060, FP64 is hardware-limited, so we make FP32 work by matching the error tolerance to its resolution, then add persistent threads and a profile-guided formula rewrite.
 Overall, a 207\,s baseline image takes 33\,ms, 137\x{} faster than our best CPU version.
 \end{abstract}
