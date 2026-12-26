@@ -23,12 +23,16 @@
 重現最終版本（先照 [docs/setup.md](docs/setup.md) 編譯；GPU 計時前先跑一兩次暖機）：
 
 ```sh
+mkdir -p results/_rk
+# B1（正確性的參考答案，約 3.5 分鐘）
+bin/seq --w 1200 --h 675 --out results/_rk/b1.bin
 # CPU final
 bin/omp --w 1200 --h 675 --algo rk45 --threads 16 --unit pixel --sched dynamic --chunk 1 --out results/_rk/cpu.bin
 # GPU final（FP32；FP64 改成 --precision fp64 並拿掉 --atol）
 bin/cuda_sched --w 1200 --h 675 --algo rk45_opt --precision fp32 --atol 1e-7 --out results/_rk/gpu.bin
-# 和 B1 比較正確性
-python eval/validate.py --tol <B1 的 .bin> results/_rk/gpu.bin
+# 和 B1 比較正確性：陰影判定有任何像素不同就失敗（exit 1）
+python eval/validate.py --tol results/_rk/b1.bin results/_rk/cpu.bin --max-mismatch 0
+python eval/validate.py --tol results/_rk/b1.bin results/_rk/gpu.bin --max-mismatch 0
 ```
 
 期中的 baseline 數字和原因 → [baseline profiling 摘要](profiling/baseline/README.md)
