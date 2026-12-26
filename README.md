@@ -6,18 +6,36 @@
 
 *每個像素是一條光線，顏色越深代表計算越久。成本最多差 39 倍，這就是平行化的難處。*
 
-## 目前成果
+## 最終成果
 
-1200×675，實驗機 i5-12600K + RTX 4060。加速比 = 循序版時間 ÷ 該版本時間。
+1200×675，實驗機 i5-12600K + RTX 4060。加速比 = B1 時間 ÷ 該版本時間。完整分析見**期末報告**：[report/](report/)（PDF 由 GitHub Actions 的 `report` 自動產生，在 Actions 頁面下載 `report-pdf`）。
 
 | 版本 | 時間 | 加速比 | 說明 |
 | --- | --- | --- | --- |
-| 循序版（B1） | 204 s | 1× | 所有比較的基準 |
-| 原作者的 OpenMP，16 執行緒 | 20.5 s | 10.0× | 被 E-core 拖慢 |
-| GPU naive，FP64 | 17.5 s | 11.7× | 被雙精度運算卡住 |
-| GPU naive，FP32 | 19.0 s | 10.8× | 被 33 條卡住的光線拖垮 |
+| 循序版（B1） | 207.4 s | 1× | 原始程式，綁在一個 P-core |
+| OpenMP RK4，16 執行緒 | 19.1 s | 10.9× | pixel、dynamic、chunk 1 |
+| **CPU final**：OpenMP RK45，16 執行緒 | 4.57 s | 45× | 數值方法 × 平行化 |
+| GPU RK45，FP64 | 1.16 s | 179× | 被雙精度運算單元限制 |
+| **GPU final**：RK45，FP32 | 0.033 s | 6,210× | atol 1e-7、persistent threads、公式改寫；比 CPU final 快 137× |
 
-為什麼是這些數字 → [baseline profiling 摘要](profiling/baseline/README.md)
+所有版本的陰影判定都和 B1 完全相同（0 px 不同）。
+
+重現最終版本（先照 [docs/setup.md](docs/setup.md) 編譯；GPU 計時前先跑一兩次暖機）：
+
+```sh
+mkdir -p results/_rk
+# B1（正確性的參考答案，約 3.5 分鐘）
+bin/seq --w 1200 --h 675 --out results/_rk/b1.bin
+# CPU final
+bin/omp --w 1200 --h 675 --algo rk45 --threads 16 --unit pixel --sched dynamic --chunk 1 --out results/_rk/cpu.bin
+# GPU final（FP32；FP64 改成 --precision fp64 並拿掉 --atol）
+bin/cuda_sched --w 1200 --h 675 --algo rk45_opt --precision fp32 --atol 1e-7 --out results/_rk/gpu.bin
+# 和 B1 比較正確性：陰影判定有任何像素不同就失敗（exit 1）
+python eval/validate.py --tol results/_rk/b1.bin results/_rk/cpu.bin --max-mismatch 0
+python eval/validate.py --tol results/_rk/b1.bin results/_rk/gpu.bin --max-mismatch 0
+```
+
+期中的 baseline 數字和原因 → [baseline profiling 摘要](profiling/baseline/README.md)
 
 ## 開始使用
 
