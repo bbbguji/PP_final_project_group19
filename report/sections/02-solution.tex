@@ -86,7 +86,7 @@ equations (Table~\ref{tab:nm}):
 Figure~\ref{fig:stepsize} shows the effect on one ray near the photon ring.
 Far from the hole spacetime is almost flat, and the adaptive method grows the step up to its limit of 100, while the original rule stays at 5.
 The ray needs 69 instead of 1{,}215 steps.
-Over the whole image (Table~\ref{tab:nm}), V4 needs 6.2\x{} fewer derivative evaluations and is 5.3\x{} faster on a single thread, with no shadow pixel changed.
+Over the whole image (Table~\ref{tab:nm}), V4 needs 6.2\x{} fewer derivative evaluations and is 4.4\x{} faster on a single thread, with no shadow pixel changed.
 V4 is the method used by all CPU and GPU versions in the rest of this report.
 
 \begin{figure}[t]
@@ -106,11 +106,11 @@ V4 is the method used by all CPU and GPU versions in the rest of this report.
     \toprule
     & Mean steps & Deriv.\ evals & Mismatch & Bright.\ MAE & Time \\
     \midrule
-    V0 RK4 (rule)      & 1{,}193 & 3.87\,G & 0       & 0           & 246\,s \\
+    V0 RK4 (rule)      & 1{,}193 & 3.87\,G & 0       & 0           & 207.4\,s \\
     V1 RK4 ($h=5$)     & 560     & 1.81\,G & 6.19\%  & 9.5e-2      & 111.8\,s \\
     V2 step doubling   & 102     & 1.26\,G & 0       & 4.2e-4      & 76.6\,s \\
     V3 RK45            & 101     & 0.62\,G & 0       & 4.0e-4      & 52.5\,s \\
-    V4 RK45, 5 vars    & 101     & 0.62\,G & 0       & 4.0e-4      & 46.1\,s \\
+    V4 RK45, 5 vars    & 101     & 0.62\,G & 0       & 4.0e-4      & 47.3\,s \\
     \bottomrule
   \end{tabular}}
 \end{table}
